@@ -47,7 +47,13 @@ uv run docfence scan resume.pdf --xray xray.png --html report.html --clean safe.
 
 # 3. Export SARIF 2.1.0 for CI / GitHub Code Scanning
 uv run docfence scan paper.pdf --sarif results.sarif --fail-on high
+
+# 4. Authorized defensive canary self-test (embeds benign test markers into a COPY & verifies detection)
+uv run docfence canary list
+uv run docfence canary embed clean.pdf --vector white-text --verify --xray check_xray.png
 ```
+
+> **Ethics & Authorized Testing Notice:** `docfence canary` is strictly for testing your own RAG pipelines, AI agents, parsers, and benchmark suites. It never overwrites input files in place, marks outputs with `DocFence-Test-Vector/0.1` metadata, uses benign canary identifiers, and provides no evasion/bypass features.
 
 ### Python SDK
 
@@ -100,6 +106,7 @@ DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`
 - **PDF 渲染差分可见性证明**：仅移除目标文本并保留底图/矢量遮挡后对比前后像素差分，确定性揪出白底白字、矩形遮挡、`3 Tr` 不可见层、极小字号、页外文本，同时**放行深色底上的正常白字**与**正常扫描件 OCR 透明层**。
 - **多模态覆盖**：PDF、HTML/DOM/ARIA、DOCX、SVG/PNG/JPEG/WebP 元数据（tEXt/iTXt/EXIF/XMP）、EML 邮件头与 `text/plain` vs `text/html` 差分、Markdown、Unicode Tag 走私、GlassWorm 变体选择符簇与 Bidi 覆盖控制符。
 - **一键显影与清洗**：输出「人眼所见 vs AI 所见」红框 X 光对比 PNG、交互式 HTML 报告、SARIF 2.1.0 以及剥离隐藏载荷后的干净纯文本。
+- **防御性自测闭环（`docfence canary`）**：支持向自有文档副本嵌入无害测试 Canary（覆盖 PDF/HTML/DOCX/MD/Text/SVG/PNG/JPEG/WebP/EML 全部向量），并一键回环验证检出与净化效果（仅限授权自测与基准评估，不含免杀/绕过功能）。
 - 欢迎通过 PR 贡献新格式解析器（XLSX/PPTX/ODT/EPUB/LaTeX/RTF）、检测规则（同形字/编码隐写/中文绕过）与防误报语料，详见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [`good first issue`](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)。
 
 ## License

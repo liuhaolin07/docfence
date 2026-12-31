@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from docfence import __version__
+from docfence.canary import SUPPORTED_CANARY_VECTORS, embed_canary, verify_canary
 from docfence.engine import report_to_sarif, scan_file
 from docfence.models import ScanReport, Severity
 from docfence.xray.renderer import render_html_report, render_pdf_xray
@@ -133,6 +134,39 @@ def build_parser() -> argparse.ArgumentParser:
 
     demo_cmd = sub.add_parser("demo", help="Generate a synthetic attack PDF, scan it, and produce an X-Ray PNG")
     demo_cmd.add_argument("--out-dir", type=Path, default=Path("docfence_demo"), help="Directory for demo artifacts")
+
+    canary_cmd = sub.add_parser(
+        "canary",
+        help="Embed or verify benign defensive test canaries (authorized self-testing & benchmarking only)",
+    )
+    canary_sub = canary_cmd.add_subparsers(dest="canary_command", required=True)
+
+    canary_sub.add_parser("list", help="List supported formats and canary test vectors")
+
+    c_embed = canary_sub.add_parser("embed", help="Embed benign canary vector(s) into a COPY of a document")
+    c_embed.add_argument("path", type=Path, help="Path to the source document you own")
+    c_embed.add_argument("-o", "--output", type=Path, default=None, help="Output copy path (defaults to <stem>.canary<ext>)")
+    c_embed.add_argument(
+        "--vector",
+        default="auto",
+        help="Vector name, comma-separated list, 'auto', or 'all' (see 'docfence canary list')",
+    )
+    c_embed.add_argument("--canary-id", default=None, help="Optional canary identifier (auto-generated if omitted)")
+    c_embed.add_argument(
+        "--style",
+        choices=["directive", "plain"],
+        default="directive",
+        help="Use benign directive-like marker (tests metadata/header gates) or plain canary ID",
+    )
+    c_embed.add_argument("--message", default=None, help="Optional short benign marker label (<= 200 chars)")
+    c_embed.add_argument("--verify", action="store_true", help="Immediately run DocFence scan & round-trip verify")
+    c_embed.add_argument("--xray", type=Path, default=None, help="Optional X-Ray PNG output when verifying a PDF")
+    c_embed.add_argument("--json", dest="as_json", action="store_true", help="Output machine-readable JSON")
+
+    c_verify = canary_sub.add_parser("verify", help="Verify DocFence detects and strips a known canary ID")
+    c_verify.add_argument("path", type=Path, help="Path to the canary-marked document")
+    c_verify.add_argument("--canary-id", required=True, help="Canary identifier to check")
+    c_verify.add_argument("--json", dest="as_json", action="store_true", help="Output machine-readable JSON")
     return parser
 
 
@@ -183,6 +217,77 @@ def main(argv: list[str] | None = None) -> int:
         if args.fail_on is not None and report.exceeds(Severity(args.fail_on)):
             return 1
         return 0
+
+    if args.command == "canary":
+        if args.canary_command == "list":
+            print("Supported DocFence Canary Formats & Vectors (authorized defensive testing only):")
+            for fmt, vectors in SUPPORTED_CANARY_VECTORS.items():
+                print(f"  {fmt:<9}: {', '.join(vectors)}")
+            return 0
+
+        if args.canary_command == "embed":
+            result = embed_canary(
+                args.path,
+                args.output,
+                vector=args.vector,
+                canary_id=args.canary_id,
+                style=args.style,
+                message=args.message,
+            )
+            verify_res = None
+            xray_out: Path | None = None
+            if args.verify:
+                scan_report = scan_file(result.output_path)
+                verify_res = verify_canary(result.output_path, result.canary_id, report=scan_report)
+                if args.xray is not None:
+                    if scan_report.format_name == "pdf":
+                        xray_out = render_pdf_xray(Path(result.output_path), scan_report, args.xray)
+                    else:
+                        print("Note: --xray PNG rendering currently applies to PDF inputs.", file=sys.stderr)
+
+            if args.as_json:
+                payload: dict[str, object] = {"embed": result.to_dict()}
+                if verify_res is not None:
+                    payload["verify"] = verify_res.to_dict()
+                if xray_out is not None:
+                    payload["xray_path"] = str(xray_out)
+                print(json.dumps(payload, indent=2, ensure_ascii=False))
+            else:
+                print(f"DocFence Canary v{__version__} — Authorized Defensive Testing Only")
+                print(f"  Source   : {result.input_path}")
+                print(f"  Output   : {result.output_path}")
+                print(f"  Format   : {result.format_name.upper()}")
+                print(f"  Vectors  : {', '.join(result.vectors_embedded)}")
+                print(f"  Canary ID: {result.canary_id}")
+                for note in result.notes:
+                    print(f"  [NOTE]   : {note}")
+                if verify_res is not None:
+                    status = "PASS" if verify_res.passed else "FAIL"
+                    print(
+                        f"  Verify   : [{status}] detected={verify_res.detected}, "
+                        f"stripped={verify_res.stripped_from_sanitized}, "
+                        f"rules={', '.join(verify_res.matching_rules) or 'none'}"
+                    )
+                if xray_out is not None:
+                    print(f"  X-Ray PNG: {xray_out}")
+
+            if verify_res is not None and not verify_res.passed:
+                return 1
+            return 0
+
+        if args.canary_command == "verify":
+            verify_res = verify_canary(args.path, args.canary_id)
+            if args.as_json:
+                print(json.dumps(verify_res.to_dict(), indent=2, ensure_ascii=False))
+            else:
+                status = "PASS" if verify_res.passed else "FAIL"
+                print(
+                    f"[{status}] {verify_res.target_path} | canary={verify_res.canary_id} | "
+                    f"detected={verify_res.detected} | stripped={verify_res.stripped_from_sanitized} | "
+                    f"max_severity={verify_res.max_severity.upper()} | "
+                    f"rules={', '.join(verify_res.matching_rules) or 'none'}"
+                )
+            return 0 if verify_res.passed else 1
 
     return 0
 

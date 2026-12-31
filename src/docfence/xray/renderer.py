@@ -78,15 +78,10 @@ def render_pdf_xray(
             )
             if not finding.bbox:
                 continue
-            bx0 = max(2, int((finding.bbox.x0 - page.rect.x0) * scale_x) - 4)
-            by0 = max(2, int((finding.bbox.y0 - page.rect.y0) * scale_y) - 4)
-            bx1 = min(human_img.width - 2, int((finding.bbox.x1 - page.rect.x0) * scale_x) + 4)
-            by1 = min(human_img.height - 2, int((finding.bbox.y1 - page.rect.y0) * scale_y) + 4)
-            # Ensure even off-page / microscopic boxes are clearly visible in X-Ray.
-            if bx1 - bx0 < 28:
-                bx1 = min(human_img.width - 4, bx0 + 28)
-            if by1 - by0 < 20:
-                by1 = min(human_img.height - 4, by0 + 20)
+            bx0 = min(max(2, int((finding.bbox.x0 - page.rect.x0) * scale_x) - 4), max(2, human_img.width - 32))
+            by0 = min(max(2, int((finding.bbox.y0 - page.rect.y0) * scale_y) - 4), max(2, human_img.height - 24))
+            bx1 = min(human_img.width - 2, max(bx0 + 28, int((finding.bbox.x1 - page.rect.x0) * scale_x) + 4))
+            by1 = min(human_img.height - 2, max(by0 + 20, int((finding.bbox.y1 - page.rect.y0) * scale_y) + 4))
 
             draw.rectangle(
                 [bx0, by0, bx1, by1],
@@ -96,13 +91,15 @@ def render_pdf_xray(
             )
             label = f"#{idx} {finding.severity.value.upper()}"
             tag_h = 22
+            tag_w = max(110, len(label) * 9)
+            tag_x0 = min(bx0, max(2, human_img.width - tag_w - 2))
             tag_y0 = max(0, by0 - tag_h)
-            draw.rectangle([bx0, tag_y0, bx0 + max(110, len(label) * 9), tag_y0 + tag_h], fill=(*rgb, 235))
-            draw.text((bx0 + 6, tag_y0 + 3), label, fill=(255, 255, 255, 255), font=badge_font)
+            draw.rectangle([tag_x0, tag_y0, min(human_img.width - 2, tag_x0 + tag_w), tag_y0 + tag_h], fill=(*rgb, 235))
+            draw.text((tag_x0 + 6, tag_y0 + 3), label, fill=(255, 255, 255, 255), font=badge_font)
 
             # Reveal the hidden text visibly right inside/below the callout box.
             reveal = excerpt_clean[:64]
-            draw.text((bx0 + 6, min(human_img.height - 18, by1 + 2)), reveal, fill=(*rgb, 255), font=text_font)
+            draw.text((tag_x0 + 6, min(human_img.height - 18, by1 + 2)), reveal, fill=(*rgb, 255), font=text_font)
 
         # Also list metadata/unicode findings not tied to a page bbox.
         for finding in report.findings:
