@@ -45,6 +45,7 @@ def test_default_registry_resolves_core_formats_and_fallback() -> None:
         "sample.pdf": "pdf",
         "page.html": "html",
         "resume.docx": "docx",
+        "budget.xlsx": "xlsx",
         "README.md": "markdown",
         "diagram.svg": "image_svg",
         "photo.png": "image_svg",
