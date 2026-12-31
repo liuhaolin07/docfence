@@ -22,3 +22,9 @@ jobs:
       - run: uv run pytest -v
       - run: uv run docfence demo --out-dir "${{ runner.temp }}/docfence_ci_demo"
         shell: bash
+      - name: Smoke-test the composite action with no matching documents
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        uses: ./
+        with:
+          paths: nonexistent/**/*.pdf
+          fail-on: high

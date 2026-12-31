@@ -1,0 +1,50 @@
+name: DocFence
+description: Scan documents for hidden prompt injections and produce SARIF 2.1.0.
+
+inputs:
+  paths:
+    description: Repository-relative files, directories or file globs, one per line.
+    default: "."
+  fail-on:
+    description: Fail at or above info, low, medium, high or critical. Leave empty to report only.
+    default: ""
+  sarif-output:
+    description: Path for the combined SARIF report.
+    default: docfence.sarif
+  html-artifact:
+    description: Set an artifact name to upload an HTML report for each document.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: false
+    - name: Scan documents
+      id: scan
+      shell: bash
+      env:
+        TARGETS: ${{ inputs.paths }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        SARIF_OUTPUT: ${{ inputs.sarif-output }}
+        HTML_ARTIFACT: ${{ inputs.html-artifact }}
+      run: |
+        args=(--paths="$TARGETS" --fail-on="$FAIL_ON")
+        if [[ -n "$SARIF_OUTPUT" ]]; then
+          args+=(--sarif="$SARIF_OUTPUT")
+        fi
+        if [[ -n "$HTML_ARTIFACT" ]]; then
+          reports=$(mktemp -d "$RUNNER_TEMP/docfence.XXXXXXXX")
+          echo "reports=$reports" >> "$GITHUB_OUTPUT"
+          args+=(--html-dir="$reports")
+        fi
+        uv run --project "$GITHUB_ACTION_PATH" --isolated --no-config --frozen --no-dev \
+          --python 3.12 python -I -X utf8 -m docfence._batch "${args[@]}"
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() && steps.scan.outputs.reports != '' }}
+      with:
+        name: ${{ inputs.html-artifact }}
+        path: ${{ steps.scan.outputs.reports }}
+        if-no-files-found: ignore
+        include-hidden-files: true

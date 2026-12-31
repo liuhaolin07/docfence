@@ -1,0 +1,7 @@
+- id: docfence
+  name: Scan documents for hidden prompt injections
+  language: python
+  entry: python -I -X utf8 -m docfence._batch
+  args: [--fail-on, high, --]
+  types: [file]
+  files: '(?i)\.(pdf|docx|html?|xhtml|md|mdx|markdown|txt|svg|png|jpe?g|webp|eml)$'

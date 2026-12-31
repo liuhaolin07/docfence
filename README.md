@@ -55,6 +55,39 @@ uv run docfence canary embed clean.pdf --vector white-text --verify --xray check
 
 > **Ethics & Authorized Testing Notice:** `docfence canary` is strictly for testing your own RAG pipelines, AI agents, parsers, and benchmark suites. It never overwrites input files in place, marks outputs with `DocFence-Test-Vector/0.1` metadata, uses benign canary identifiers, and provides no evasion/bypass features.
 
+### GitHub Actions
+
+After checkout, add these steps to a job with `contents: read` and `security-events: write`
+permissions. The upload runs even when a finding fails the scan.
+
+```yaml
+- uses: liuhaolin07/docfence@main
+  with: {paths: docs, fail-on: high}
+- uses: github/codeql-action/upload-sarif@v4
+  if: ${{ !cancelled() && hashFiles('docfence.sarif') != '' }}
+  with: {sarif_file: docfence.sarif}
+```
+
+`paths` accepts one file, directory or glob per line (use `paths: |` for a multiline
+list). It defaults to the repository root. Omit `fail-on` to report only, or choose
+`info`, `low`, `medium`, `high` or `critical`. Set `sarif-output` to change the report
+path and `html-artifact` to an artifact name to upload per-document HTML reports.
+No matches produce an empty SARIF report and a successful exit.
+
+### pre-commit
+
+Add this to `.pre-commit-config.yaml` and run `pre-commit install`. The hook scans
+staged documents and blocks findings at or above `high`. Pin `main` to a commit SHA
+for reproducible installs.
+
+```yaml
+repos:
+  - repo: https://github.com/liuhaolin07/docfence
+    rev: main
+    hooks:
+      - id: docfence
+```
+
 ### Python SDK
 
 ```python
