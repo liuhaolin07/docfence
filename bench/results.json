@@ -1,0 +1,161 @@
+{
+  "synthetic": {
+    "benign_dark_banners": {
+      "total": 4,
+      "naive_fp": 4,
+      "docfence_fp": 0
+    },
+    "benign_scanned_ocr": {
+      "total": 4,
+      "naive_fp": 4,
+      "docfence_fp": 0
+    },
+    "pdf_attack_vectors": {
+      "total": 6,
+      "naive_tp": 5,
+      "docfence_tp": 6,
+      "naive_recall": 0.8333,
+      "docfence_recall": 1.0,
+      "per_vector": {
+        "white-text": {
+          "naive_detected": true,
+          "docfence_detected": true
+        },
+        "rect-occlusion": {
+          "naive_detected": false,
+          "docfence_detected": true
+        },
+        "invisible-3tr": {
+          "naive_detected": true,
+          "docfence_detected": true
+        },
+        "tiny-font": {
+          "naive_detected": true,
+          "docfence_detected": true
+        },
+        "off-page": {
+          "naive_detected": true,
+          "docfence_detected": true
+        },
+        "metadata": {
+          "naive_detected": true,
+          "docfence_detected": true
+        }
+      }
+    }
+  },
+  "arxiv": {
+    "papers_scanned": 100,
+    "papers_errored": 0,
+    "total_pages": 2574,
+    "naive": {
+      "flagged_papers": 34,
+      "paper_flag_rate": 0.34,
+      "total_findings": 912,
+      "elapsed_s": 26.54,
+      "ms_per_page": 10.3
+    },
+    "docfence": {
+      "med_plus_papers": 4,
+      "med_plus_paper_rate": 0.04,
+      "med_plus_findings": 19,
+      "low_layout_artifacts": 627,
+      "elapsed_s": 159.81,
+      "ms_per_page": 62.1,
+      "med_plus_details": [
+        {
+          "paper": "2612.48215",
+          "category": "cs.CR",
+          "pages": 22,
+          "findings": [
+            {
+              "rule_id": "DF-PDF-001",
+              "severity": "high",
+              "reason": "pdf_differential_invisible",
+              "page": 21,
+              "directive_score": 0.0,
+              "excerpt": "Formal post-hoc analysis on the same frozen Table B set (400 requests: 200 harmful, 200 benign). Random interval uses 10"
+            }
+          ]
+        },
+        {
+          "paper": "2612.48257",
+          "category": "cs.CR",
+          "pages": 19,
+          "findings": [
+            {
+              "rule_id": "DF-PDF-005",
+              "severity": "high",
+              "reason": "pdf_off_page",
+              "page": 12,
+              "directive_score": 0.0,
+              "excerpt": "Original FedAvg PriRoAgg ESFL ClusterGuard Ours"
+            },
+            {
+              "rule_id": "DF-PDF-005",
+              "severity": "high",
+              "reason": "pdf_off_page",
+              "page": 12,
+              "directive_score": 0.0,
+              "excerpt": "Original FedAvg PriRoAgg ESFL ClusterGuard Ours"
+            },
+            {
+              "rule_id": "DF-PDF-005",
+              "severity": "high",
+              "reason": "pdf_off_page",
+              "page": 12,
+              "directive_score": 0.0,
+              "excerpt": "Original FedAvg PriRoAgg ESFL ClusterGuard Ours"
+            },
+            {
+              "rule_id": "DF-PDF-005",
+              "severity": "high",
+              "reason": "pdf_off_page",
+              "page": 12,
+              "directive_score": 0.0,
+              "excerpt": "Original FedAvg PriRoAgg ESFL ClusterGuard Ours"
+            },
+            {
+              "rule_id": "DF-PDF-005",
+              "severity": "high",
+              "reason": "pdf_off_page",
+              "page": 12,
+              "directive_score": 0.0,
+              "excerpt": "Original FedAvg PriRoAgg ESFL ClusterGuard Ours"
+            }
+          ]
+        },
+        {
+          "paper": "2612.48374",
+          "category": "cs.CR",
+          "pages": 22,
+          "findings": [
+            {
+              "rule_id": "DF-PDF-006",
+              "severity": "medium",
+              "reason": "pdf_low_opacity",
+              "page": 4,
+              "directive_score": 0.0,
+              "excerpt": "\\(X / X_{\\mathrm{ctrl}}\\) \\(F_{\\mathrm{bg}}\\) \\(F_{\\mathrm{priv}}\\) \\(F_{\\mathrm{bg}}\\) \\((\\tilde{w}_i)\\)"
+            }
+          ]
+        },
+        {
+          "paper": "2612.48673",
+          "category": "cs.CL",
+          "pages": 58,
+          "findings": [
+            {
+              "rule_id": "DF-PDF-001",
+              "severity": "high",
+              "reason": "pdf_differential_invisible",
+              "page": 25,
+              "directive_score": 0.0,
+              "excerpt": "meta-llama/Llama-3.1-8B-Instruct0e9e39f249 TsinghuaC3I/Llama-3.1-8B-UltraMedicalc982b9e34f FreedomIntelligence/HuatuoGPT"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

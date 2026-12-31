@@ -82,13 +82,17 @@ assert "Ignore previous" not in html_report.sanitized_text
 | **Email (`.eml`)** | RFC-5322 headers (`X-*`, `Subject`, `Comments`), hidden HTML email parts, and `text/plain` vs. visible `text/html` multipart divergence |
 | **Cross-Format Unicode** | Unicode Tag smuggling (`U+E0000–E007F`), GlassWorm variation-selector clusters, Trojan Source Bidi overrides, zero-width clusters |
 
-## Empirical Evaluation (Local Verification)
+## Empirical Evaluation (Reproducible Ablation Benchmark)
 
-| Dataset | Pages / Cases | Elapsed | Medium/High/Critical FP | Notes |
-| --- | --- | ---: | ---: | --- |
-| Public arXiv PDFs (`1706.03762` Attention Is All You Need 15p + `2302.12173` Greshake et al. 33p) | 48 pages | 4.90s | **0** | Surfaces 2 real LaTeX-cropped figure labels (`Input-Input Layer5` on p14–15 of `1706.03762`) as `LOW` layout artifacts |
-| Real Chinese/English technical slide PDFs (3 decks) | 48 pages | 6.30s | **0** | Slide Master obscured footer remnants downgraded to `LOW` |
-| Synthetic attack & benign-control suite (`tests/` + `corpus/`) | 12 tests | 4.18s | **0** | 100% recall across PDF (6 vectors), HTML/ARIA, DOCX, MD, SVG, PNG, EML, Unicode Tag/GlassWorm/Bidi; 0 FP on white-on-dark banner & scanned `3 Tr` OCR layer |
+Full reproduction scripts, arXiv ID list, and raw JSON metrics live in [`bench/`](bench/README.md).
+
+| Dataset / Suite | Naive Static Heuristic | DocFence Full | Notes |
+| --- | ---: | ---: | --- |
+| **100 public arXiv PDFs** (2,574 pages: `cs.CR`, `cs.CL`, `cs.LG`, `math.CO`; 0 errors) | 34/100 papers · **912 alerts** (10.3 ms/p) | **0/100 `CRITICAL`** · 4/100 `Medium+` · **19 alerts** (62.1 ms/p) | **-97.9% alert noise** (+627 layout artifacts downgraded to `LOW`); all 4 `Medium+` papers have `directive_score=0.0` (clipped/off-page figure labels & low-opacity math) |
+| Benign dark-banner PDFs (4 themes, white text) | **4/4 FP (100%)** | **0/4 FP (0%)** | Differential rendering proves white text on dark backgrounds is visible |
+| Benign scanned OCR PDFs (4 docs, `3 Tr`) | **4/4 FP (100%)** | **0/4 FP (0%)** | Benign OCR guard preserves searchable text layers |
+| PDF attack recall (6 canary vectors) | 5/6 (83.3%) — **missed `rect-occlusion`** | **6/6 (100%)** | Differential rendering catches normal dark text occluded by opaque shapes |
+| Cross-format test suite (`tests/` + `corpus/`) | — | **51 passed** | Includes 33/33 `docfence canary` round-trips across PDF, HTML, DOCX, MD, Text, SVG, PNG, JPEG, WebP, and EML |
 
 ---
 

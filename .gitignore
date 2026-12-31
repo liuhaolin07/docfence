@@ -14,3 +14,4 @@ build/
 !docs/assets/*.png
 .DS_Store
 Thumbs.db
+.bench_cache/
