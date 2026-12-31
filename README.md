@@ -1,6 +1,6 @@
 # DocFence
 
-**Deterministic X-Ray scanner and sanitizer for hidden prompt injections in PDF, HTML/DOM, DOCX, Markdown, and Unicode — zero LLM required.**
+**Deterministic X-Ray scanner and sanitizer for hidden prompt injections in PDF, HTML/DOM, DOCX, SVG, image metadata, EML, Markdown, and Unicode — zero LLM required.**
 
 [![CI](https://github.com/liuhaolin07/docfence/actions/workflows/ci.yml/badge.svg)](https://github.com/liuhaolin07/docfence/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -88,7 +88,7 @@ assert "Ignore previous" not in html_report.sanitized_text
 
 ## Contributing (Plug-and-Play Architecture)
 
-DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`, `src/docfence/detectors/`, `corpus/`) so contributors can add a new format parser, stealth detector, or benign regression fixture in under 30 minutes. See [CONTRIBUTING.md](CONTRIBUTING.md) and our open `good first issue` tasks!
+DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`, `src/docfence/detectors/`, `corpus/`) so contributors can add a new format parser, stealth detector, or benign regression fixture in under 30 minutes. See [CONTRIBUTING.md](CONTRIBUTING.md) and our open [`good first issue`](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) tasks!
 
 ---
 
@@ -98,9 +98,9 @@ DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`
 
 核心特性：
 - **PDF 渲染差分可见性证明**：仅移除目标文本并保留底图/矢量遮挡后对比前后像素差分，确定性揪出白底白字、矩形遮挡、`3 Tr` 不可见层、极小字号、页外文本，同时**放行深色底上的正常白字**与**正常扫描件 OCR 透明层**。
-- **多模态覆盖**：PDF、HTML/DOM/ARIA、DOCX、Markdown、Unicode Tag 走私与 GlassWorm 变体选择符簇。
+- **多模态覆盖**：PDF、HTML/DOM/ARIA、DOCX、SVG/PNG/JPEG/WebP 元数据（tEXt/iTXt/EXIF/XMP）、EML 邮件头与 `text/plain` vs `text/html` 差分、Markdown、Unicode Tag 走私、GlassWorm 变体选择符簇与 Bidi 覆盖控制符。
 - **一键显影与清洗**：输出「人眼所见 vs AI 所见」红框 X 光对比 PNG、交互式 HTML 报告、SARIF 2.1.0 以及剥离隐藏载荷后的干净纯文本。
-- 欢迎通过 PR 贡献新格式解析器（XLSX/PPTX/EML/PNG-EXIF/SVG）、检测规则与防误报语料，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 欢迎通过 PR 贡献新格式解析器（XLSX/PPTX/ODT/EPUB/LaTeX/RTF）、检测规则（同形字/编码隐写/中文绕过）与防误报语料，详见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [`good first issue`](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)。
 
 ## License
 

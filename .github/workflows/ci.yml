@@ -20,5 +20,5 @@ jobs:
       - run: uv sync --extra dev
       - run: uv run ruff check src tests corpus
       - run: uv run pytest -v
-      - run: uv run docfence demo --out-dir /tmp/docfence_ci_demo
-        if: runner.os == 'Linux'
+      - run: uv run docfence demo --out-dir "${{ runner.temp }}/docfence_ci_demo"
+        shell: bash
