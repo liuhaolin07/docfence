@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - **Plugin registry contract tests** (`tests/test_registry_contract.py`) enforcing unique names, normalized non-overlapping extensions, `TextParser` fallback, and empty-document detector safety in CI (`#6`).
 - **Windows CI smoke test** for `docfence demo` alongside Linux in `.github/workflows/ci.yml` (`#6`).
 - **PyPI Trusted Publishing (OIDC) release workflow** (`.github/workflows/publish.yml`) triggered on published GitHub releases (`#18`).
+- **Composite GitHub Action (`action.yml`) & `.pre-commit-hooks.yaml`** with batch/glob scanning, symlink-safety guards, `--`-safe filename handling, and combined SARIF 2.1.0 output (`src/docfence/_batch.py`, `tests/test_batch.py`), contributed by `@SuNeK9` (`#19`, closes `#14`).
 
 ### Fixed
 - Fixed an off-page bounding-box clamping bug in `src/docfence/xray/renderer.py` where `bbox.x0 > page.rect.x1` caused `bx1 < bx0` and raised Pillow `ValueError: x1 must be greater than or equal to x0` (`#17`).
