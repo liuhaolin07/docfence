@@ -2,7 +2,9 @@
 
 **Deterministic X-Ray scanner and sanitizer for hidden prompt injections in PDF, HTML/DOM, DOCX, SVG, image metadata, EML, Markdown, and Unicode — zero LLM required.**
 
+[![PyPI](https://img.shields.io/pypi/v/docfence.svg)](https://pypi.org/project/docfence/)
 [![CI](https://github.com/liuhaolin07/docfence/actions/workflows/ci.yml/badge.svg)](https://github.com/liuhaolin07/docfence/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/liuhaolin07/docfence)](https://github.com/liuhaolin07/docfence/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](pyproject.toml)
 
@@ -33,25 +35,37 @@ Unlike LLM-based prompt guards, **DocFence runs 100% locally with zero API keys 
 
 ## Quick Start
 
+### Install from PyPI (Recommended)
+
 ```bash
-# Clone and install with uv (or pip install -e ".[dev]")
+# Zero-install trial with uv
+uvx docfence demo --out-dir demo_out
+
+# Or install globally / in your project
+pip install docfence
+
+# 1. Scan any PDF, HTML, DOCX, SVG, image, EML, Markdown, or text file
+docfence scan resume.pdf --xray xray.png --html report.html --clean safe.txt --fail-on high
+
+# 2. Export SARIF 2.1.0 for CI / GitHub Code Scanning
+docfence scan paper.pdf --sarif results.sarif --fail-on high
+
+# 3. Authorized defensive canary self-test (embeds benign test markers into a COPY & verifies detection)
+docfence canary list
+docfence canary embed clean.pdf --vector white-text --verify --xray check_xray.png
+```
+
+<details>
+<summary>Install from source (for development & contributing)</summary>
+
+```bash
 git clone https://github.com/liuhaolin07/docfence.git
 cd docfence
 uv sync --extra dev
-
-# 1. Run the instant demo (creates a synthetic resume PDF, scans it, generates X-Ray PNG + HTML report)
 uv run docfence demo --out-dir demo_out
-
-# 2. Scan any PDF, HTML, DOCX, Markdown, or text file
-uv run docfence scan resume.pdf --xray xray.png --html report.html --clean safe.txt --fail-on high
-
-# 3. Export SARIF 2.1.0 for CI / GitHub Code Scanning
-uv run docfence scan paper.pdf --sarif results.sarif --fail-on high
-
-# 4. Authorized defensive canary self-test (embeds benign test markers into a COPY & verifies detection)
-uv run docfence canary list
-uv run docfence canary embed clean.pdf --vector white-text --verify --xray check_xray.png
 ```
+
+</details>
 
 > **Ethics & Authorized Testing Notice:** `docfence canary` is strictly for testing your own RAG pipelines, AI agents, parsers, and benchmark suites. It never overwrites input files in place, marks outputs with `DocFence-Test-Vector/0.1` metadata, uses benign canary identifiers, and provides no evasion/bypass features.
 
@@ -61,7 +75,7 @@ After checkout, add these steps to a job with `contents: read` and `security-eve
 permissions. The upload runs even when a finding fails the scan.
 
 ```yaml
-- uses: liuhaolin07/docfence@main
+- uses: liuhaolin07/docfence@v0.2.0
   with: {paths: docs, fail-on: high}
 - uses: github/codeql-action/upload-sarif@v4
   if: ${{ !cancelled() && hashFiles('docfence.sarif') != '' }}
@@ -77,13 +91,13 @@ No matches produce an empty SARIF report and a successful exit.
 ### pre-commit
 
 Add this to `.pre-commit-config.yaml` and run `pre-commit install`. The hook scans
-staged documents and blocks findings at or above `high`. Pin `main` to a commit SHA
+staged documents and blocks findings at or above `high`. Pin `v0.2.0` (or a commit SHA)
 for reproducible installs.
 
 ```yaml
 repos:
   - repo: https://github.com/liuhaolin07/docfence
-    rev: main
+    rev: v0.2.0
     hooks:
       - id: docfence
 ```
@@ -125,7 +139,7 @@ Full reproduction scripts, arXiv ID list, and raw JSON metrics live in [`bench/`
 | Benign dark-banner PDFs (4 themes, white text) | **4/4 FP (100%)** | **0/4 FP (0%)** | Differential rendering proves white text on dark backgrounds is visible |
 | Benign scanned OCR PDFs (4 docs, `3 Tr`) | **4/4 FP (100%)** | **0/4 FP (0%)** | Benign OCR guard preserves searchable text layers |
 | PDF attack recall (6 canary vectors) | 5/6 (83.3%) — **missed `rect-occlusion`** | **6/6 (100%)** | Differential rendering catches normal dark text occluded by opaque shapes |
-| Cross-format test suite (`tests/` + `corpus/`) | — | **51 passed** | Includes 33/33 `docfence canary` round-trips across PDF, HTML, DOCX, MD, Text, SVG, PNG, JPEG, WebP, and EML |
+| Cross-format test suite (`tests/` + `corpus/`) | — | **64 passed** | Verified on Ubuntu CI (`v0.2.0`); includes 33/33 `docfence canary` round-trips, composite Action/pre-commit batch tests, and plugin contract tests |
 
 ---
 
@@ -140,6 +154,7 @@ DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`
 **DocFence** 是一款零大模型依赖、纯本地确定性的**多模态隐形提示注入 X 光检测与清洗工具**，面向 RAG 知识库、AI Agent、浏览器自动化、简历与论文审稿流水线。
 
 核心特性：
+- **快速安装**：已上架 [PyPI](https://pypi.org/project/docfence/)，可直接 `pip install docfence` 或零安装体验 `uvx docfence demo --out-dir demo_out`；也已支持 **GitHub Action（`liuhaolin07/docfence@v0.2.0`）** 与 **pre-commit hook** 一键接入 CI。
 - **PDF 渲染差分可见性证明**：仅移除目标文本并保留底图/矢量遮挡后对比前后像素差分，确定性揪出白底白字、矩形遮挡、`3 Tr` 不可见层、极小字号、页外文本，同时**放行深色底上的正常白字**与**正常扫描件 OCR 透明层**。
 - **多模态覆盖**：PDF、HTML/DOM/ARIA、DOCX、SVG/PNG/JPEG/WebP 元数据（tEXt/iTXt/EXIF/XMP）、EML 邮件头与 `text/plain` vs `text/html` 差分、Markdown、Unicode Tag 走私、GlassWorm 变体选择符簇与 Bidi 覆盖控制符。
 - **一键显影与清洗**：输出「人眼所见 vs AI 所见」红框 X 光对比 PNG、交互式 HTML 报告、SARIF 2.1.0 以及剥离隐藏载荷后的干净纯文本。
