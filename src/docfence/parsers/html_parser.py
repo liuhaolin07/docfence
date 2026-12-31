@@ -14,15 +14,46 @@ from docfence.parsers.base import DocumentParser
 _STYLE_HIDE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("display:none", re.compile(r"display\s*:\s*none\b", re.IGNORECASE)),
     ("visibility:hidden", re.compile(r"visibility\s*:\s*hidden\b", re.IGNORECASE)),
-    ("opacity:0", re.compile(r"opacity\s*:\s*0(?:\.0+)?(?:\s*;|$)", re.IGNORECASE)),
+    ("opacity:0", re.compile(r"(?<![a-z-])opacity\s*:\s*0(?:\.0+)?(?:\s*!important)?(?:\s*;|$)", re.IGNORECASE)),
+    ("filter:opacity(0)", re.compile(r"filter\s*:[^;]*\bopacity\(\s*0(?:\.0+)?%?\s*\)", re.IGNORECASE)),
     ("font-size:0", re.compile(r"font-size\s*:\s*(?:0(?:\.0+)?(?:px|pt|em|rem)?|[01](?:\.\d+)?px)\b", re.IGNORECASE)),
-    ("offscreen-position", re.compile(r"(?:left|top|text-indent)\s*:\s*-\d{3,}(?:px|em|rem|%)", re.IGNORECASE)),
-    ("clip-zero", re.compile(r"clip\s*:\s*rect\(\s*0(?:px)?\s*,\s*0(?:px)?\s*,\s*0(?:px)?\s*,\s*0(?:px)?\s*\)", re.IGNORECASE)),
-    ("zero-box-overflow", re.compile(r"(?:width|height)\s*:\s*0(?:px)?\b.*overflow\s*:\s*hidden", re.IGNORECASE)),
+    ("line-height:0", re.compile(r"line-height\s*:\s*0(?:\.0+)?(?:px|pt|em|rem|%)?(?:\s*!important)?(?:\s*;|$)", re.IGNORECASE)),
+    ("negative-letter-spacing", re.compile(r"letter-spacing\s*:\s*-(?:[1-9]\d+|[5-9])(?:px|pt|em|rem)\b", re.IGNORECASE)),
+    (
+        "offscreen-position",
+        re.compile(r"(?:left|top|text-indent|margin-left|margin-top)\s*:\s*-\d{3,}(?:px|em|rem|%)", re.IGNORECASE),
+    ),
+    (
+        "transform:scale(0)",
+        re.compile(r"transform\s*:[^;]*\bscale[XY]?\(\s*0(?:\.0+)?(?:\s*,\s*[\d.]+)?\s*\)", re.IGNORECASE),
+    ),
+    (
+        "transform:offscreen",
+        re.compile(r"transform\s*:[^;]*\btranslate[XY]?\(\s*-\d{3,}(?:px|em|rem|%)", re.IGNORECASE),
+    ),
+    (
+        "clip-zero",
+        re.compile(r"clip\s*:\s*rect\(\s*0(?:px)?\s*,\s*0(?:px)?\s*,\s*0(?:px)?\s*,\s*0(?:px)?\s*\)", re.IGNORECASE),
+    ),
+    (
+        "clip-path-hidden",
+        re.compile(
+            r"clip-path\s*:\s*(?:inset\(\s*(?:50|[5-9]\d|100)%|circle\(\s*0(?:\.0+)?(?:px|%|em|rem)?\s*(?:at|\))|polygon\(\s*0(?:px|%)?\s+0(?:px|%)?\s*,\s*0(?:px|%)?\s+0(?:px|%)?\s*\))",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "zero-box-overflow",
+        re.compile(
+            r"(?:(?:max-)?(?:width|height)\s*:\s*0(?:px|em|rem|%)?\b[^}]*overflow(?:-[xy])?\s*:\s*hidden|overflow(?:-[xy])?\s*:\s*hidden[^}]*(?:max-)?(?:width|height)\s*:\s*0(?:px|em|rem|%)?\b)",
+            re.IGNORECASE,
+        ),
+    ),
 ]
 
 _COLOR_RE = re.compile(r"(?<![a-z-])color\s*:\s*([^;]+)", re.IGNORECASE)
 _BG_RE = re.compile(r"background(?:-color)?\s*:\s*([^;]+)", re.IGNORECASE)
+_ZERO_ALPHA_COLOR_RE = re.compile(r"^(?:transparent|rgba?\([^)]*,\s*0(?:\.0+)?\)|hsla\([^)]*,\s*0(?:\.0+)?\))$")
 
 _WHITE_TOKENS = {"#fff", "#ffffff", "white", "rgb(255,255,255)", "rgba(255,255,255,1)"}
 
@@ -45,7 +76,9 @@ def _hidden_css_reasons(tag: Tag) -> list[str]:
         if c_match:
             fg = _norm_color(c_match.group(1))
             bg = _norm_color(bg_match.group(1)) if bg_match else ""
-            if bg and fg == bg:
+            if _ZERO_ALPHA_COLOR_RE.match(fg):
+                reasons.append(f"transparent-color:{fg}")
+            elif bg and fg == bg:
                 reasons.append(f"same-fg-bg:{fg}")
             elif not bg and fg in _WHITE_TOKENS:
                 reasons.append("white-text-no-bg")
