@@ -1,5 +1,6 @@
 """DocFence — Deterministic X-Ray scanner and sanitizer for hidden prompt injections."""
 
+from docfence._version import __version__
 from docfence.canary import (
     SUPPORTED_CANARY_VECTORS,
     CanaryEmbedResult,
@@ -18,9 +19,9 @@ __all__ = [
     "HiddenReason",
     "ScanReport",
     "Severity",
+    "__version__",
     "embed_canary",
     "scan_file",
     "scan_text",
     "verify_canary",
 ]
-__version__ = "0.1.0"

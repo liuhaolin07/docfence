@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "docfence"
-version = "0.1.0"
+version = "0.2.0"
 description = "Deterministic X-Ray scanner and sanitizer for hidden prompt injections in PDF, HTML/DOM, DOCX, SVG, image metadata, EML, Markdown, and Unicode — zero LLM required."
 readme = "README.md"
 license = { text = "MIT" }
@@ -53,6 +53,7 @@ docfence = "docfence.cli:main"
 Homepage = "https://github.com/liuhaolin07/docfence"
 Repository = "https://github.com/liuhaolin07/docfence"
 Issues = "https://github.com/liuhaolin07/docfence/issues"
+Changelog = "https://github.com/liuhaolin07/docfence/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/docfence"]

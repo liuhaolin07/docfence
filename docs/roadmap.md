@@ -2,17 +2,17 @@
 
 DocFence follows a plug-and-play architecture where each document format parser, stealth detector, and benign regression fixture lives in an isolated module.
 
-## Upcoming Milestones
+## Milestones
 
-- **v0.1 (Current)** — Core engine, PDF Differential Rendering Visibility Proof + OCR benign guard + layout-artifact severity calibration, HTML/DOM/ARIA, DOCX, Markdown, SVG/PNG/JPEG metadata, RFC-5322 `.eml` multipart divergence, Unicode Tag / GlassWorm / Bidi detectors, X-Ray PNG & HTML reports, SARIF 2.1.0, CLI & Python SDK.
-- **v0.2 (Target: Jan 2027)** — XLSX / PPTX / ODT parsers, MCP Server pre-filter gateway, real-world academic PDF & resume zero-FP benchmark expansion.
-- **v0.3 (Target: Feb 2027)** — Browser-agent DOM middleware (Playwright hook), GitHub Action for PR/doc scanning, PyPI release.
+- **v0.1.0 (Shipped — 2026-12-30)** — Core engine, PDF Differential Rendering Visibility Proof + OCR benign guard + layout-artifact severity calibration, HTML/DOM/ARIA, DOCX, Markdown, SVG/PNG/JPEG/WebP metadata, RFC-5322 `.eml` multipart divergence, Unicode Tag / GlassWorm / Bidi detectors, X-Ray PNG & HTML reports, SARIF 2.1.0, CLI & Python SDK.
+- **v0.2.0 (Prepared — 2026-12-31)** — Authorized defensive canary embed/verify tool (33 vectors across 10 format keys), reproducible 100-paper / 2,574-page arXiv ablation benchmark, plugin registry contract tests, Windows+Linux demo CI, and PyPI OIDC Trusted Publishing workflow.
+- **v0.3.0 (Target: Jan–Feb 2027)** — Community format parsers (`.xlsx`, `.pptx`, `.odt`/`.ods`, `.epub`, `.tex`, `.rtf`, safe archives), UTS #39 homoglyphs & obfuscated payload detectors, composite GitHub Action & `.pre-commit-hooks.yaml`, optional MCP server & LangChain/LlamaIndex loaders, Chinese heuristics & `README_ZH.md`.
 
-## Starter `good first issue` Tasks for Contributors
+## Open `good first issue` Tasks
 
-1. `[Parser] Add Excel (.xlsx) parser for hidden sheets, hidden rows/columns, white fonts, and comments` (`src/docfence/parsers/xlsx_parser.py`)
-2. `[Parser] Add PowerPoint (.pptx) parser for speaker notes, off-slide text boxes, and occluded shapes` (`src/docfence/parsers/pptx_parser.py`)
-3. `[Parser] Add OpenDocument (.odt / .ods) stealth text parser` (`src/docfence/parsers/odt_parser.py`)
-4. `[Detector] Add homoglyph / confusable script-mixing stealth detector (UTS #39)` (`src/docfence/detectors/homoglyph.py`)
-5. `[Corpus] Add 5 complex benign multi-column academic PDF / dark-theme slide layouts to zero-FP regression tests` (`corpus/`)
-6. `[Integration] Add optional MCP server wrapper exposing docfence_scan and docfence_sanitize tools` (`src/docfence/mcp_server.py`)
+Browse the live backlog on [GitHub Issues](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) (`#1`–`#5` and `#7`–`#16`):
+
+- **Parsers**: `.xlsx` (`#1`), `.pptx` (`#2`), `.odt`/`.ods` (`#7`), `.epub` (`#8`), `.tex` (`#9`), `.rtf` (`#10`), safe `.zip`/`.tar.gz` archives (`#11`), expanded HTML/CSS hiding rules (`#13`)
+- **Detectors**: UTS #39 homoglyphs (`#3`), Base64/Hex/URL/ROT13 obfuscated directives (`#12`), Chinese prompt-injection heuristics + `README_ZH.md` (`#16`)
+- **Integrations & CI**: MCP server (`#4`), composite GitHub Action + `.pre-commit-hooks.yaml` (`#14`), LangChain/LlamaIndex loaders (`#15`)
+- **Corpus**: complex multi-column & dark-theme zero-FP regression fixtures (`#5`)

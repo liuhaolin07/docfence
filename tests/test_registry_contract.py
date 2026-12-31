@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from docfence import __version__
 from docfence.detectors.base import StealthDetector
+from docfence.engine import report_to_sarif, scan_text
 from docfence.models import ParsedDocument
 from docfence.parsers.base import DocumentParser
 from docfence.parsers.text_parser import TextParser
@@ -81,3 +83,9 @@ def test_registered_detectors_follow_contract() -> None:
         result = detector.detect(empty_doc)
         assert isinstance(result, list)
         assert result == [], f"Detector {detector.name} produced findings on an empty document"
+
+
+def test_sarif_uses_package_version() -> None:
+    report = scan_text("Clean plain text.", format_hint="text")
+    sarif = report_to_sarif(report)
+    assert sarif["runs"][0]["tool"]["driver"]["version"] == __version__

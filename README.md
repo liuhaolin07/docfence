@@ -70,7 +70,7 @@ assert "Ignore previous" not in html_report.sanitized_text
 
 ---
 
-## Supported Formats & Detectors (v0.1)
+## Supported Formats & Detectors (v0.2)
 
 | Layer | Coverage |
 | --- | --- |
@@ -115,4 +115,4 @@ DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE) and [CHANGELOG.md](CHANGELOG.md).

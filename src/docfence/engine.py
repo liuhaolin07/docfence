@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from docfence._version import __version__
 from docfence.models import ParsedDocument, ScanReport, Severity
 from docfence.parsers.html_parser import HtmlParser
 from docfence.parsers.markdown_parser import MarkdownParser
@@ -119,7 +120,7 @@ def report_to_sarif(report: ScanReport) -> dict[str, Any]:
                 "tool": {
                     "driver": {
                         "name": "DocFence",
-                        "version": "0.1.0",
+                        "version": __version__,
                         "informationUri": "https://github.com/liuhaolin07/docfence",
                         "rules": list(rules_seen.values()),
                     }
