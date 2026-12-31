@@ -63,6 +63,7 @@ class HiddenReason(str, Enum):
     UNICODE_BIDI_OVERRIDE = "unicode_bidi_override"
     UNICODE_TAG_SMUGGLING = "unicode_tag_smuggling"
     UNICODE_ZERO_WIDTH_CLUSTER = "unicode_zero_width_cluster"
+    UNICODE_HOMOGLYPH_CONFUSABLE = "unicode_homoglyph_confusable"
     OBFUSCATED_DIRECTIVE = "obfuscated_directive"
 
 

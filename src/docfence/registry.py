@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from docfence.detectors import ObfuscatedPayloadDetector, StealthDetector, UnicodeStealthDetector
+from docfence.detectors import (
+    ObfuscatedPayloadDetector,
+    StealthDetector,
+    UnicodeConfusableDetector,
+    UnicodeStealthDetector,
+)
 from docfence.parsers import (
     DocumentParser,
     DocxParser,
@@ -61,4 +66,5 @@ def default_registry() -> PluginRegistry:
     reg.register_parser(TextParser())
     reg.register_detector(UnicodeStealthDetector())
     reg.register_detector(ObfuscatedPayloadDetector())
+    reg.register_detector(UnicodeConfusableDetector())
     return reg
