@@ -3,6 +3,16 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.4.1] - 2027-01-01
+
+### Fixed
+- **Markdown code-span masking** (`src/docfence/parsers/markdown_parser.py`): masks fenced code blocks and inline backtick spans while preserving offsets before running `DF-MD-001`, `DF-MD-002`, and inline hidden HTML checks, eliminating `CRITICAL` false positives on HTML examples inside READMEs and docs (including DocFence's own `README.md`) (`#31`).
+- **Non-directive comment severity calibration** (`markdown_parser.py`, `html_parser.py`): downgrades lengthy (`>= 120` chars) HTML/Markdown comments with `directive_score == 0.0` from `MEDIUM` to `LOW`, clearing benign PR/issue template noise while preserving `CRITICAL`/`MEDIUM` for directive-bearing payloads (`#31`).
+- **Graceful encrypted PDF handling** (`src/docfence/parsers/pdf_parser.py`): checks `doc.is_encrypted` / `doc.needs_pass` and returns a clean `ParsedDocument` with a `benign_notes` entry instead of crashing with `ValueError: document closed or encrypted` (`#31`).
+- **JPEG raw EXIF skipping & sub-IFD `UserComment` reading** (`src/docfence/parsers/image_svg_parser.py`): skips raw binary `exif`/`photoshop`/`adobe`/`raw profile*` entries in `img.info` and inspects Exif sub-IFD (`0x8769`) `UserComment` payloads (`#31`).
+- **Homoglyph math/binary noise guard** (`src/docfence/detectors/unicode_confusables.py`): skips tokens containing ASCII control chars and requires `ascii_count + confusable_count >= 3`, eliminating 2-char math variable FPs (`Mχ`) while preserving real spoofing detection (`#31`).
+- **Docs**: fixed stale `pre-commit` pin reference (`v0.2.0` → `v0.4.1`) in `README.md` (`#31`).
+
 ## [0.4.0] - 2027-01-01
 
 ### Added
