@@ -3,6 +3,15 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.3.0] - 2027-01-01
+
+### Added
+- **Zero-dependency Excel (`.xlsx`) stealth parser** (`src/docfence/parsers/xlsx_parser.py`): detects `hidden`/`veryHidden` worksheets, hidden rows/columns, white/camouflaged/transparent/microscopic fonts (with dark solid-fill FP guard), cell/threaded comments (benign kept `LOW`), and `core.xml` metadata; includes zip-bomb & XXE guards (`#22`, closes `#1`).
+- **Zero-dependency PowerPoint (`.pptx`) stealth parser** (`src/docfence/parsers/pptx_parser.py`): detects speaker notes (skipping `sldNum` placeholders), off-slide/zero-size/hidden shapes, white/camouflaged/transparent/microscopic (`< 2pt`) text runs (with dark solid-fill FP guard), slide comments, and `core.xml` metadata; includes zip-bomb & XXE guards (`#23`, closes `#2`).
+- **Cross-format obfuscated directive detector** (`src/docfence/detectors/obfuscated_payload.py`): catches standard/URL-safe Base64 (skipping `data:image/...;base64,` URIs), continuous & `\xHH` hex, URL-encoded directives, and per-line ROT13 (stricter threshold, no plaintext duplication) (`#24`, closes `#12`).
+- **Expanded HTML/CSS stealth heuristics** (`src/docfence/parsers/html_parser.py`): adds `clip-path`, `transform: scale(0)` / offscreen `translate`, order-independent `zero-box-overflow`, `color: transparent` / `rgba(..., 0)`, `filter: opacity(0)`, `line-height: 0`, negative `letter-spacing`, and `margin-left/top` offsets (`#25`, closes `#13`).
+- **Unicode homoglyph & mixed-script confusable detector** (`src/docfence/detectors/unicode_confusables.py`): flags Cyrillic/Greek mixed-script evasion and fullwidth ASCII directives (`DF-UNI-005` `HIGH`/`CRITICAL`) and non-directive mixed-script words (`DF-UNI-006` `LOW`), keeping pure Cyrillic/Greek/CJK/English at zero false positives (`#26`, closes `#3`).
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
