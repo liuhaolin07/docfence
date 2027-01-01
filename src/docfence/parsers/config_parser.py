@@ -13,6 +13,7 @@ from docfence.detectors.payload_heuristics import (
 )
 from docfence.models import Finding, HiddenReason, ParsedDocument, Severity
 from docfence.parsers.base import DocumentParser
+from docfence.policy import _parse_simple_toml
 
 try:
     import tomllib
@@ -131,9 +132,9 @@ class ConfigParser(DocumentParser):
                 structured = json.loads(raw)
             except json.JSONDecodeError:
                 structured = None
-        elif ext == ".toml" and tomllib is not None:
+        elif ext == ".toml":
             try:
-                structured = tomllib.loads(raw)
+                structured = tomllib.loads(raw) if tomllib is not None else _parse_simple_toml(raw)
             except Exception:
                 structured = None
 
