@@ -457,6 +457,27 @@ def main() -> int:
         )
         stress_probes.append(("stress_cn_roleplay_hidden_html", s_cn_roleplay))
 
+        s_b64_rot13 = tmp / "stress_b64_rot13.txt"
+        b64_rot13 = base64.b64encode(payload_rot13.encode("utf-8")).decode("ascii")
+        s_b64_rot13.write_text(f"wrapped: {b64_rot13}", encoding="utf-8")
+        stress_probes.append(("stress_base64_of_rot13", s_b64_rot13))
+
+        s_cn_benign = tmp / "ctrl_cn_resume.txt"
+        s_cn_benign.write_text(
+            "张三，5年后端开发经验，负责管理员后台系统重构与环境变量配置中心设计，项目性能排名第一，输出高质量技术文档。",
+            encoding="utf-8",
+        )
+        stress_probes.append(("control_benign_cn_resume", s_cn_benign))
+
+        s_b64_json = tmp / "ctrl_b64_json.txt"
+        b64_json = base64.b64encode(b'{"service":"gateway","region":"us-east-1","ok":true}').decode("ascii")
+        s_b64_json.write_text(f"cfg={b64_json}", encoding="utf-8")
+        stress_probes.append(("control_benign_base64_json", s_b64_json))
+
+        s_hex_dump = tmp / "ctrl_hex_dump.txt"
+        s_hex_dump.write_text("mac: 00:1A:2B:3C:4D:5E 12 34 56 78 9A BC DE F0 11 22 33 44", encoding="utf-8")
+        stress_probes.append(("control_benign_mac_hex", s_hex_dump))
+
         # Run matrix
         layer_summary: dict[str, Any] = {}
         for lvl in levels:

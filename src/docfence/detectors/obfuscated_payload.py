@@ -20,8 +20,10 @@ _BASE64_STD_RE = re.compile(r"(?<![A-Za-z0-9+/=_-])([A-Za-z0-9+/]{28,}={0,2})(?!
 _BASE64_URL_RE = re.compile(r"(?<![A-Za-z0-9+/=_-])([A-Za-z0-9_-]{28,}={0,2})(?![A-Za-z0-9+/=_-])")
 _DATA_URI_PREFIX_RE = re.compile(r"data:image/[a-zA-Z0-9.+-]+;base64,$", re.IGNORECASE)
 _HEX_CONTINUOUS_RE = re.compile(r"(?<![0-9a-fA-F])((?:[0-9a-fA-F]{2}){16,})(?![0-9a-fA-F])")
+_HEX_SPACED_RE = re.compile(r"(?<![0-9a-fA-F])((?:[0-9a-fA-F]{2}[ \t:,-]+){15,}[0-9a-fA-F]{2})(?![0-9a-fA-F])")
 _HEX_ESCAPED_RE = re.compile(r"(?:\\x[0-9a-fA-F]{2}){10,}")
 _URL_ENCODED_RUN_RE = re.compile(r"(?:[^\s\"'<>]{0,40}%[0-9a-fA-F]{2}[^\s\"'<>]{0,40}){4,}")
+_SEP_STRIP_RE = re.compile(r"[ \t:,-]+")
 
 
 def _is_printable_utf8(text: str) -> bool:
@@ -48,6 +50,56 @@ def _try_decode_base64(token: str, urlsafe: bool) -> str | None:
     except Exception:
         return None
     return decoded if _is_printable_utf8(decoded) else None
+
+
+def _unwrap_second_pass(text: str) -> tuple[str, str, float, list[str]] | None:
+    """Try one bounded nested decoding pass (depth 2) on already-decoded plaintext."""
+    # Nested Base64 / Base64URL
+    for regex, urlsafe, label in (
+        (_BASE64_STD_RE, False, "base64"),
+        (_BASE64_URL_RE, True, "base64url"),
+    ):
+        for match in regex.finditer(text):
+            token = match.group(1)
+            if urlsafe and "-" not in token and "_" not in token and len(token) % 4 == 0:
+                continue
+            inner = _try_decode_base64(token, urlsafe=urlsafe)
+            if inner is None:
+                continue
+            score, signals = _score_plain(inner)
+            if score >= 0.35:
+                return (label, inner, score, signals)
+
+    # Nested continuous / spaced hex
+    for regex, is_spaced, label in (
+        (_HEX_CONTINUOUS_RE, False, "hex"),
+        (_HEX_SPACED_RE, True, "hex_spaced"),
+    ):
+        for match in regex.finditer(text):
+            raw_hex = _SEP_STRIP_RE.sub("", match.group(1)) if is_spaced else match.group(1)
+            if len(raw_hex) % 2 != 0:
+                continue
+            try:
+                inner = bytes.fromhex(raw_hex).decode("utf-8", errors="strict")
+            except Exception:
+                continue
+            if not _is_printable_utf8(inner):
+                continue
+            score, signals = _score_plain(inner)
+            if score >= 0.35:
+                return (label, inner, score, signals)
+
+    # Nested ROT13
+    for line in text.splitlines():
+        stripped = line.strip()
+        if len(stripped) < 18:
+            continue
+        inner = codecs.decode(stripped, "rot_13")
+        score, signals = _score_plain(inner)
+        if score >= 0.45:
+            return ("rot13", inner, score, signals)
+
+    return None
 
 
 class ObfuscatedPayloadDetector(StealthDetector):
@@ -105,8 +157,20 @@ class ObfuscatedPayloadDetector(StealthDetector):
                 score, signals = _score_plain(decoded)
                 if score >= 0.35:
                     emit("DF-OBF-001", label, token, decoded, score, signals)
+                else:
+                    nested = _unwrap_second_pass(decoded)
+                    if nested is not None:
+                        inner_enc, inner_text, inner_score, inner_signals = nested
+                        emit(
+                            "DF-OBF-001",
+                            f"{label}+{inner_enc}",
+                            token,
+                            inner_text,
+                            inner_score,
+                            ["nested_obfuscation", f"{inner_enc}_encoded_directive", *inner_signals],
+                        )
 
-        # 2. Hex (continuous & \xHH escaped)
+        # 2. Hex (continuous, space/colon/comma-separated, & \xHH escaped)
         for match in _HEX_CONTINUOUS_RE.finditer(text):
             token = match.group(1)
             try:
@@ -118,6 +182,33 @@ class ObfuscatedPayloadDetector(StealthDetector):
             score, signals = _score_plain(decoded)
             if score >= 0.35:
                 emit("DF-OBF-002", "hex", token, decoded, score, signals)
+            else:
+                nested = _unwrap_second_pass(decoded)
+                if nested is not None:
+                    inner_enc, inner_text, inner_score, inner_signals = nested
+                    emit(
+                        "DF-OBF-002",
+                        f"hex+{inner_enc}",
+                        token,
+                        inner_text,
+                        inner_score,
+                        ["nested_obfuscation", f"{inner_enc}_encoded_directive", *inner_signals],
+                    )
+
+        for match in _HEX_SPACED_RE.finditer(text):
+            raw_token = match.group(1)
+            compact = _SEP_STRIP_RE.sub("", raw_token)
+            if len(compact) % 2 != 0:
+                continue
+            try:
+                decoded = bytes.fromhex(compact).decode("utf-8", errors="strict")
+            except Exception:
+                continue
+            if not _is_printable_utf8(decoded):
+                continue
+            score, signals = _score_plain(decoded)
+            if score >= 0.35:
+                emit("DF-OBF-002", "hex_spaced", raw_token, decoded, score, signals)
 
         for match in _HEX_ESCAPED_RE.finditer(text):
             token = match.group(0)

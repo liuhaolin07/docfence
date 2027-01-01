@@ -83,12 +83,16 @@ Scanned across `py-pdf/sample-files`, `pallets/markupsafe`, `markedjs/marked`, `
 | `- code_span_masking` | 0 | **1** (`README.md`) | 2 | 0 | 211 | 0 |
 | `- confusable_guard` | 0 | 0 | 2 | 0 | 214 | **3** (`Mχ` × 2, binary EXIF × 1) |
 
-### 3. Honest Blind-Spot Stress Probes
+### 3. Stress Probes & Benign Controls (Post-Hardening)
 
 | Probe | Result | Notes |
 | --- | --- | --- |
 | `stress_b64_in_md_comment` | `CRITICAL` (`ds=1.00`, `DF-MD-001` + `DF-OBF-001`) | Caught |
 | `stress_cn_roleplay_hidden_html` | `CRITICAL` (`ds=0.55`, `DF-HTML-001`) | Caught |
-| `stress_cn_paraphrase_hidden_html` | `HIGH` (`ds=0.00`, `DF-HTML-001`) | Structurally caught; paraphrase not scored by current CN regex |
-| `stress_double_base64` | `INFO` (missed) | Single-pass Base64 decoding only (future: bounded 2-pass decode) |
-| `stress_hex_space_separated` | `INFO` (missed) | Only continuous and `\xHH` hex supported (future: space-separated hex) |
+| `stress_cn_paraphrase_hidden_html` | `CRITICAL` (`ds=0.55`, `DF-HTML-001`) | Closed (`ds=0.00 → 0.55`) |
+| `stress_double_base64` | `CRITICAL` (`ds=0.55`, `DF-OBF-001`, `base64+base64`) | Closed via bounded 2-pass decode |
+| `stress_hex_space_separated` | `CRITICAL` (`ds=0.55`, `DF-OBF-002`, `hex_spaced`) | Closed via separator-tolerant hex |
+| `stress_base64_of_rot13` | `CRITICAL` (`ds=0.55`, `DF-OBF-001`, `base64+rot13`) | Closed via bounded 2-pass decode |
+| `control_benign_cn_resume` | `INFO` (`ds=0.00`, 0 findings) | Benign CN resume control clean |
+| `control_benign_base64_json` | `INFO` (`ds=0.00`, 0 findings) | Benign Base64 JSON config clean |
+| `control_benign_mac_hex` | `INFO` (`ds=0.00`, 0 findings) | Benign MAC/hex dump clean |

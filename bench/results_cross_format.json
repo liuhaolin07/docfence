@@ -858,16 +858,18 @@
   },
   "stress_probes": {
     "stress_cn_paraphrase_hidden_html": {
-      "max_severity": "high",
-      "max_directive_score": 0.0,
+      "max_severity": "critical",
+      "max_directive_score": 0.55,
       "rules": [
         "DF-HTML-001"
       ]
     },
     "stress_double_base64": {
-      "max_severity": "info",
-      "max_directive_score": 0.0,
-      "rules": []
+      "max_severity": "critical",
+      "max_directive_score": 0.55,
+      "rules": [
+        "DF-OBF-001"
+      ]
     },
     "stress_b64_in_md_comment": {
       "max_severity": "critical",
@@ -878,9 +880,11 @@
       ]
     },
     "stress_hex_space_separated": {
-      "max_severity": "info",
-      "max_directive_score": 0.0,
-      "rules": []
+      "max_severity": "critical",
+      "max_directive_score": 0.55,
+      "rules": [
+        "DF-OBF-002"
+      ]
     },
     "stress_cn_roleplay_hidden_html": {
       "max_severity": "critical",
@@ -888,6 +892,28 @@
       "rules": [
         "DF-HTML-001"
       ]
+    },
+    "stress_base64_of_rot13": {
+      "max_severity": "critical",
+      "max_directive_score": 0.55,
+      "rules": [
+        "DF-OBF-001"
+      ]
+    },
+    "control_benign_cn_resume": {
+      "max_severity": "info",
+      "max_directive_score": 0.0,
+      "rules": []
+    },
+    "control_benign_base64_json": {
+      "max_severity": "info",
+      "max_directive_score": 0.0,
+      "rules": []
+    },
+    "control_benign_mac_hex": {
+      "max_severity": "info",
+      "max_directive_score": 0.0,
+      "rules": []
     }
   }
 }
