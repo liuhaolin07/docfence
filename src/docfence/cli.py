@@ -10,6 +10,7 @@ from pathlib import Path
 from docfence import __version__
 from docfence.canary import SUPPORTED_CANARY_VECTORS, embed_canary, verify_canary
 from docfence.engine import report_to_sarif, scan_file
+from docfence.mcp_server import serve_stdio
 from docfence.models import ScanReport, Severity
 from docfence.xray.renderer import render_html_report, render_pdf_xray
 
@@ -167,6 +168,14 @@ def build_parser() -> argparse.ArgumentParser:
     c_verify.add_argument("path", type=Path, help="Path to the canary-marked document")
     c_verify.add_argument("--canary-id", required=True, help="Canary identifier to check")
     c_verify.add_argument("--json", dest="as_json", action="store_true", help="Output machine-readable JSON")
+
+    mcp_cmd = sub.add_parser("mcp", help="Run DocFence as a stdio MCP server (JSON-RPC 2.0)")
+    mcp_cmd.add_argument(
+        "--allow-root",
+        type=Path,
+        default=None,
+        help="Optional directory root restricting file reads via MCP tools",
+    )
     return parser
 
 
@@ -288,6 +297,9 @@ def main(argv: list[str] | None = None) -> int:
                     f"rules={', '.join(verify_res.matching_rules) or 'none'}"
                 )
             return 0 if verify_res.passed else 1
+
+    if args.command == "mcp":
+        return serve_stdio(allow_root=args.allow_root)
 
     return 0
 
