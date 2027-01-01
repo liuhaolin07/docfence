@@ -65,6 +65,7 @@ class HiddenReason(str, Enum):
     UNICODE_ZERO_WIDTH_CLUSTER = "unicode_zero_width_cluster"
     UNICODE_HOMOGLYPH_CONFUSABLE = "unicode_homoglyph_confusable"
     OBFUSCATED_DIRECTIVE = "obfuscated_directive"
+    ARCHIVE_UNSAFE_ENTRY = "archive_unsafe_entry"
 
 
 @dataclass(slots=True)

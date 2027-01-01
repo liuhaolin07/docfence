@@ -1,5 +1,6 @@
 """Format parser plugin package."""
 
+from docfence.parsers.archive_parser import ArchiveParser
 from docfence.parsers.base import DocumentParser
 from docfence.parsers.docx_parser import DocxParser
 from docfence.parsers.eml_parser import EmlParser
@@ -12,6 +13,7 @@ from docfence.parsers.text_parser import TextParser
 from docfence.parsers.xlsx_parser import XlsxParser
 
 __all__ = [
+    "ArchiveParser",
     "DocumentParser",
     "DocxParser",
     "EmlParser",

@@ -52,6 +52,8 @@ def test_default_registry_resolves_core_formats_and_fallback() -> None:
         "photo.png": "image_svg",
         "photo.jpg": "image_svg",
         "message.eml": "eml",
+        "bundle.zip": "archive",
+        "bundle.tar.gz": "archive",
         "notes.txt": "text",
         "unknown.bin": "text",
     }

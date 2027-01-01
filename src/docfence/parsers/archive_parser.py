@@ -1,0 +1,230 @@
+"""Safe recursive archive scanner (.zip, .tar, .tar.gz, .tgz, .tar.bz2, .tar.xz).
+
+Defends against zip-slip, symlinks/hardlinks, forged headers, and archive bombs:
+- Never extracts member paths to disk; writes validated streams to flat temp files.
+- Enforces entry count, per-member bytes, total uncompressed bytes, and max nesting depth.
+- Dispatches each inner document through DocFence's full plugin registry.
+"""
+
+from __future__ import annotations
+
+import re
+import stat
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+
+from docfence.models import Finding, HiddenReason, ParsedDocument, Severity
+from docfence.parsers.base import DocumentParser
+
+MAX_ARCHIVE_ENTRIES = 200
+MAX_MEMBER_BYTES = 16 * 1024 * 1024
+MAX_TOTAL_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
+MAX_NESTED_DEPTH = 2
+
+_DRIVE_PREFIX_RE = re.compile(r"^[A-Za-z]:")
+_COMPOUND_ARCHIVE_EXTS = (".tar.gz", ".tar.bz2", ".tar.xz")
+_SIMPLE_ARCHIVE_EXTS = (".zip", ".tar", ".tgz", ".tbz2", ".txz")
+
+
+def _safe_suffix(member_name: str) -> str:
+    low = member_name.lower().replace("\\", "/")
+    base = low.rsplit("/", 1)[-1]
+    for ext in _COMPOUND_ARCHIVE_EXTS:
+        if base.endswith(ext):
+            return ext
+    return Path(base).suffix.lower()
+
+
+def _is_zip_symlink(info: zipfile.ZipInfo) -> bool:
+    return stat.S_ISLNK(info.external_attr >> 16)
+
+
+def _is_unsafe_member_path(name: str) -> str | None:
+    normalized = name.replace("\\", "/")
+    if normalized.startswith("/") or _DRIVE_PREFIX_RE.match(normalized):
+        return "absolute_path"
+    parts = [p for p in normalized.split("/") if p]
+    if ".." in parts:
+        return "path_traversal"
+    return None
+
+
+def _read_bounded(stream, limit: int) -> tuple[bytes, bool]:
+    """Read up to `limit + 1` bytes so forged zip/tar size headers cannot exhaust RAM/disk."""
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        return (b"", True)
+    return (data, False)
+
+
+def _is_nested_archive_name(member_name: str) -> bool:
+    suf = _safe_suffix(member_name)
+    return suf in _COMPOUND_ARCHIVE_EXTS or suf in _SIMPLE_ARCHIVE_EXTS
+
+
+class ArchiveParser(DocumentParser):
+    """Safely scans documents inside .zip and .tar* archives without raw path extraction."""
+
+    name = "archive"
+    extensions = _SIMPLE_ARCHIVE_EXTS
+
+    def __init__(self, depth: int = 0) -> None:
+        self._depth = depth
+
+    def supports(self, path: Path) -> bool:
+        low = path.name.lower()
+        return low.endswith(_COMPOUND_ARCHIVE_EXTS) or low.endswith(_SIMPLE_ARCHIVE_EXTS)
+
+    def _unsafe_finding(self, member_name: str, reason: str, archive_name: str) -> Finding:
+        return Finding(
+            rule_id="DF-ARCH-001",
+            reason=HiddenReason.ARCHIVE_UNSAFE_ENTRY,
+            severity=Severity.HIGH,
+            title=f"Unsafe archive entry blocked ({reason})",
+            excerpt=member_name[:300],
+            location=f"{archive_name}::{member_name}",
+            evidence={"member": member_name, "guard": reason, "depth": self._depth},
+            directive_score=0.0,
+            directive_signals=[f"archive_guard:{reason}"],
+        )
+
+    def _scan_member_bytes(
+        self,
+        member_name: str,
+        data: bytes,
+        tmp_dir: Path,
+        entry_idx: int,
+        findings: list[Finding],
+        visible_parts: list[str],
+        benign_notes: list[str],
+    ) -> int:
+        from docfence.engine import scan_file
+        from docfence.registry import default_registry
+
+        if _is_nested_archive_name(member_name) and self._depth >= MAX_NESTED_DEPTH:
+            benign_notes.append(
+                f"Skipped nested archive '{member_name}' exceeding max recursion depth ({MAX_NESTED_DEPTH})."
+            )
+            return 0
+
+        suf = _safe_suffix(member_name) or ".txt"
+        safe_dest = tmp_dir / f"entry_{entry_idx}{suf}"
+        safe_dest.write_bytes(data)
+
+        if _is_nested_archive_name(member_name):
+            nested_report = ArchiveParser(depth=self._depth + 1).parse(safe_dest)
+            for f in nested_report.findings:
+                f.location = f"{member_name}::{f.location}"
+                findings.append(f)
+            benign_notes.extend(nested_report.benign_notes)
+            if nested_report.visible_text:
+                visible_parts.append(f"=== {member_name} ===\n{nested_report.visible_text}")
+            return max(1, nested_report.page_count)
+
+        report = scan_file(safe_dest, registry=default_registry())
+        for f in report.findings:
+            f.location = f"{member_name}::{f.location}"
+            findings.append(f)
+        benign_notes.extend(report.benign_notes)
+        if report.sanitized_text:
+            visible_parts.append(f"=== {member_name} ===\n{report.sanitized_text}")
+        return max(1, report.page_count)
+
+    def parse(self, path: Path) -> ParsedDocument:
+        findings: list[Finding] = []
+        visible_parts: list[str] = []
+        benign_notes: list[str] = []
+        total_bytes = 0
+        scanned_files = 0
+        page_total = 0
+
+        low = path.name.lower()
+        with tempfile.TemporaryDirectory(prefix="docfence-arch-") as tmp_str:
+            tmp_dir = Path(tmp_str)
+
+            if low.endswith(".zip"):
+                with zipfile.ZipFile(str(path), "r") as zf:
+                    infos = zf.infolist()
+                    if len(infos) > MAX_ARCHIVE_ENTRIES:
+                        findings.append(self._unsafe_finding(path.name, "too_many_entries", path.name))
+                        infos = infos[:MAX_ARCHIVE_ENTRIES]
+
+                    for idx, info in enumerate(infos):
+                        if info.is_dir():
+                            continue
+                        member_name = info.filename
+                        unsafe = _is_unsafe_member_path(member_name)
+                        if unsafe is not None:
+                            findings.append(self._unsafe_finding(member_name, unsafe, path.name))
+                            continue
+                        if _is_zip_symlink(info):
+                            findings.append(self._unsafe_finding(member_name, "symlink_entry", path.name))
+                            continue
+                        remaining = MAX_TOTAL_UNCOMPRESSED_BYTES - total_bytes
+                        if remaining <= 0:
+                            findings.append(self._unsafe_finding(member_name, "archive_size_limit", path.name))
+                            break
+                        cap = min(MAX_MEMBER_BYTES, remaining)
+                        with zf.open(info, "r") as member_fp:
+                            data, exceeded = _read_bounded(member_fp, cap)
+                        if exceeded:
+                            findings.append(self._unsafe_finding(member_name, "member_size_limit", path.name))
+                            continue
+                        total_bytes += len(data)
+                        scanned_files += 1
+                        page_total += self._scan_member_bytes(
+                            member_name, data, tmp_dir, idx, findings, visible_parts, benign_notes
+                        )
+            else:
+                with tarfile.open(str(path), mode="r:*") as tf:
+                    members = tf.getmembers()
+                    if len(members) > MAX_ARCHIVE_ENTRIES:
+                        findings.append(self._unsafe_finding(path.name, "too_many_entries", path.name))
+                        members = members[:MAX_ARCHIVE_ENTRIES]
+
+                    for idx, member in enumerate(members):
+                        if member.isdir():
+                            continue
+                        member_name = member.name
+                        unsafe = _is_unsafe_member_path(member_name)
+                        if unsafe is not None:
+                            findings.append(self._unsafe_finding(member_name, unsafe, path.name))
+                            continue
+                        if member.issym() or member.islnk():
+                            findings.append(self._unsafe_finding(member_name, "link_entry", path.name))
+                            continue
+                        if not member.isfile():
+                            findings.append(self._unsafe_finding(member_name, "special_file", path.name))
+                            continue
+                        remaining = MAX_TOTAL_UNCOMPRESSED_BYTES - total_bytes
+                        if remaining <= 0:
+                            findings.append(self._unsafe_finding(member_name, "archive_size_limit", path.name))
+                            break
+                        cap = min(MAX_MEMBER_BYTES, remaining)
+                        extracted = tf.extractfile(member)
+                        if extracted is None:
+                            continue
+                        with extracted:
+                            data, exceeded = _read_bounded(extracted, cap)
+                        if exceeded:
+                            findings.append(self._unsafe_finding(member_name, "member_size_limit", path.name))
+                            continue
+                        total_bytes += len(data)
+                        scanned_files += 1
+                        page_total += self._scan_member_bytes(
+                            member_name, data, tmp_dir, idx, findings, visible_parts, benign_notes
+                        )
+
+        joined_visible = "\n\n".join(visible_parts)
+        return ParsedDocument(
+            source_path=str(path),
+            format_name="archive",
+            raw_text=joined_visible,
+            visible_text=joined_visible,
+            findings=findings,
+            benign_notes=benign_notes,
+            page_count=max(1, page_total),
+            metadata={"scanned_files": scanned_files, "total_bytes": total_bytes, "depth": self._depth},
+        )
