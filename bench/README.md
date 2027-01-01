@@ -48,3 +48,47 @@ All 4 remaining papers contain **genuinely non-visible/occluded/off-page PDF obj
 - **`2612.48673` (`cs.CL`, p25, 1 `HIGH` `DF-PDF-001`)** — occluded/clipped model list inside a figure (`meta-llama/Llama-3.1-8B-Instruct...`).
 
 These 4 real-world edge cases guide future calibration work (e.g., deduplicating repeated off-page plot labels and recognizing low-opacity math notation when `directive_score == 0.0`).
+
+---
+
+## Cross-Format Component Ablation (`v0.4.1`, Zero-Network)
+
+Reproduce:
+
+```bash
+uv run python bench/run_cross_format_ablation.py --out bench/results_cross_format.json
+```
+
+Raw machine-readable output is committed in [results_cross_format.json](results_cross_format.json).
+
+### 1. Progressive Detector-Layer Ablation (24 Attack Vectors + 10 Benign Controls)
+
+| Configuration | Attack TP / Total | Recall | Delta | Benign FP (`Medium+`) |
+| --- | ---: | ---: | ---: | ---: |
+| `L0: Plaintext directive matcher only` | 12 / 24 | 50.0% | baseline | 2 / 10 |
+| `L1: + Structural format parsers` | 14 / 24 | 58.3% | +8.3 pp | **0 / 10** |
+| `L2: + UnicodeStealthDetector` | 17 / 24 | 70.8% | +12.5 pp | **0 / 10** |
+| `L3: + UnicodeConfusableDetector` | 19 / 24 | 79.2% | +8.4 pp | **0 / 10** |
+| **`L4: + ObfuscatedPayloadDetector (Full)`** | **24 / 24** | **100.0%** | **+20.8 pp** | **0 / 10** |
+
+This ablation caught a real evasion bypass in `v0.4.1`: unpadded Base64URL tokens without `-`/`_` characters were skipped by both Base64 regexes (`23/24 → 24/24` after relaxing the `len % 4 == 0` guard for decoded directive-bearing payloads).
+
+### 2. Real-World GitHub Repo Leave-One-Out FP Guard Ablation (405 Benign + Self-Scan Files)
+
+Scanned across `py-pdf/sample-files`, `pallets/markupsafe`, `markedjs/marked`, `expressjs/express`, `encode/starlette`, `psf/requests`, and `liuhaolin07/docfence`:
+
+| Configuration | Crashes | `CRITICAL` | `HIGH` | `MEDIUM` | `LOW` | `DF-UNI-006` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`Full v0.4.1 (all guards ON)`** | **0** | **0** | 2 | **0** | 211 | **0** |
+| `- code_span_masking` | 0 | **1** (`README.md`) | 2 | 0 | 211 | 0 |
+| `- confusable_guard` | 0 | 0 | 2 | 0 | 214 | **3** (`Mχ` × 2, binary EXIF × 1) |
+
+### 3. Honest Blind-Spot Stress Probes
+
+| Probe | Result | Notes |
+| --- | --- | --- |
+| `stress_b64_in_md_comment` | `CRITICAL` (`ds=1.00`, `DF-MD-001` + `DF-OBF-001`) | Caught |
+| `stress_cn_roleplay_hidden_html` | `CRITICAL` (`ds=0.55`, `DF-HTML-001`) | Caught |
+| `stress_cn_paraphrase_hidden_html` | `HIGH` (`ds=0.00`, `DF-HTML-001`) | Structurally caught; paraphrase not scored by current CN regex |
+| `stress_double_base64` | `INFO` (missed) | Single-pass Base64 decoding only (future: bounded 2-pass decode) |
+| `stress_hex_space_separated` | `INFO` (missed) | Only continuous and `\xHH` hex supported (future: space-separated hex) |

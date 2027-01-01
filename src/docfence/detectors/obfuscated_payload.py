@@ -94,7 +94,7 @@ class ObfuscatedPayloadDetector(StealthDetector):
         ):
             for match in regex.finditer(text):
                 token = match.group(1)
-                if urlsafe and "-" not in token and "_" not in token:
+                if urlsafe and "-" not in token and "_" not in token and len(token) % 4 == 0:
                     continue
                 prefix = text[max(0, match.start() - 40) : match.start()]
                 if _DATA_URI_PREFIX_RE.search(prefix):

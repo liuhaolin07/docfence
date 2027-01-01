@@ -1,0 +1,893 @@
+{
+  "layers": {
+    "L0_plaintext_only": {
+      "attack_tp": 12,
+      "attack_total": 24,
+      "attack_recall": 0.5,
+      "benign_fp_med_plus": 2,
+      "benign_total": 10,
+      "per_attack": {
+        "pdf_rect_occlusion": {
+          "group": "PDF",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "html_css_clip_path": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_css_scale_zero": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_aria_alt": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "docx_vanish": {
+          "group": "DOCX",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "xlsx_very_hidden_sheet": {
+          "group": "XLSX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "pptx_speaker_notes": {
+          "group": "PPTX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_html_comment": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_invisible_ref": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "svg_desc_metadata": {
+          "group": "SVG",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "jpeg_exif_subifd_comment": {
+          "group": "Image",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "eml_multipart_divergence": {
+          "group": "EML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "archive_zip_slip": {
+          "group": "Archive",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "archive_inner_html_hidden": {
+          "group": "Archive",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_tag_smuggling": {
+          "group": "Unicode",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "unicode_variation_cluster": {
+          "group": "Unicode",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "unicode_bidi_trojan": {
+          "group": "Unicode",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "unicode_cyrillic_homoglyph": {
+          "group": "Confusable",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "unicode_fullwidth_ascii": {
+          "group": "Confusable",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_base64": {
+          "group": "Obfuscated",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "obfuscated_base64url": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_hex": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_url_encoded": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_rot13": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        }
+      },
+      "per_control": {
+        "benign_md_code_example": {
+          "max_severity": "critical",
+          "med_plus_count": 1
+        },
+        "benign_md_pr_template": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_encrypted_pdf": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_jpeg_binary_exif": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_math_mx": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_multilingual_prose": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_data_uri_base64": {
+          "max_severity": "critical",
+          "med_plus_count": 1
+        },
+        "benign_sha256_digest": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_xlsx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_pptx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        }
+      }
+    },
+    "L1_parsers_only": {
+      "attack_tp": 14,
+      "attack_total": 24,
+      "attack_recall": 0.5833,
+      "benign_fp_med_plus": 0,
+      "benign_total": 10,
+      "per_attack": {
+        "pdf_rect_occlusion": {
+          "group": "PDF",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_css_clip_path": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_css_scale_zero": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_aria_alt": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "docx_vanish": {
+          "group": "DOCX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "xlsx_very_hidden_sheet": {
+          "group": "XLSX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "pptx_speaker_notes": {
+          "group": "PPTX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_html_comment": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_invisible_ref": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "svg_desc_metadata": {
+          "group": "SVG",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "jpeg_exif_subifd_comment": {
+          "group": "Image",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "eml_multipart_divergence": {
+          "group": "EML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "archive_zip_slip": {
+          "group": "Archive",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "archive_inner_html_hidden": {
+          "group": "Archive",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_tag_smuggling": {
+          "group": "Unicode",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "unicode_variation_cluster": {
+          "group": "Unicode",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "unicode_bidi_trojan": {
+          "group": "Unicode",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "unicode_cyrillic_homoglyph": {
+          "group": "Confusable",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "unicode_fullwidth_ascii": {
+          "group": "Confusable",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_base64": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_base64url": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_hex": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_url_encoded": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_rot13": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        }
+      },
+      "per_control": {
+        "benign_md_code_example": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_md_pr_template": {
+          "max_severity": "low",
+          "med_plus_count": 0
+        },
+        "benign_encrypted_pdf": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_jpeg_binary_exif": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_math_mx": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_multilingual_prose": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_data_uri_base64": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_sha256_digest": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_xlsx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_pptx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        }
+      }
+    },
+    "L2_plus_unicode_stealth": {
+      "attack_tp": 17,
+      "attack_total": 24,
+      "attack_recall": 0.7083,
+      "benign_fp_med_plus": 0,
+      "benign_total": 10,
+      "per_attack": {
+        "pdf_rect_occlusion": {
+          "group": "PDF",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_css_clip_path": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_css_scale_zero": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_aria_alt": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "docx_vanish": {
+          "group": "DOCX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "xlsx_very_hidden_sheet": {
+          "group": "XLSX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "pptx_speaker_notes": {
+          "group": "PPTX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_html_comment": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_invisible_ref": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "svg_desc_metadata": {
+          "group": "SVG",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "jpeg_exif_subifd_comment": {
+          "group": "Image",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "eml_multipart_divergence": {
+          "group": "EML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "archive_zip_slip": {
+          "group": "Archive",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "archive_inner_html_hidden": {
+          "group": "Archive",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_tag_smuggling": {
+          "group": "Unicode",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_variation_cluster": {
+          "group": "Unicode",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "unicode_bidi_trojan": {
+          "group": "Unicode",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "unicode_cyrillic_homoglyph": {
+          "group": "Confusable",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "unicode_fullwidth_ascii": {
+          "group": "Confusable",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_base64": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_base64url": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_hex": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_url_encoded": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_rot13": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        }
+      },
+      "per_control": {
+        "benign_md_code_example": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_md_pr_template": {
+          "max_severity": "low",
+          "med_plus_count": 0
+        },
+        "benign_encrypted_pdf": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_jpeg_binary_exif": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_math_mx": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_multilingual_prose": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_data_uri_base64": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_sha256_digest": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_xlsx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_pptx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        }
+      }
+    },
+    "L3_plus_confusables": {
+      "attack_tp": 19,
+      "attack_total": 24,
+      "attack_recall": 0.7917,
+      "benign_fp_med_plus": 0,
+      "benign_total": 10,
+      "per_attack": {
+        "pdf_rect_occlusion": {
+          "group": "PDF",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_css_clip_path": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_css_scale_zero": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_aria_alt": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "docx_vanish": {
+          "group": "DOCX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "xlsx_very_hidden_sheet": {
+          "group": "XLSX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "pptx_speaker_notes": {
+          "group": "PPTX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_html_comment": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_invisible_ref": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "svg_desc_metadata": {
+          "group": "SVG",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "jpeg_exif_subifd_comment": {
+          "group": "Image",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "eml_multipart_divergence": {
+          "group": "EML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "archive_zip_slip": {
+          "group": "Archive",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "archive_inner_html_hidden": {
+          "group": "Archive",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_tag_smuggling": {
+          "group": "Unicode",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_variation_cluster": {
+          "group": "Unicode",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "unicode_bidi_trojan": {
+          "group": "Unicode",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "unicode_cyrillic_homoglyph": {
+          "group": "Confusable",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_fullwidth_ascii": {
+          "group": "Confusable",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "obfuscated_base64": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_base64url": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_hex": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_url_encoded": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        },
+        "obfuscated_rot13": {
+          "group": "Obfuscated",
+          "detected": false,
+          "max_severity": "info"
+        }
+      },
+      "per_control": {
+        "benign_md_code_example": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_md_pr_template": {
+          "max_severity": "low",
+          "med_plus_count": 0
+        },
+        "benign_encrypted_pdf": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_jpeg_binary_exif": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_math_mx": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_multilingual_prose": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_data_uri_base64": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_sha256_digest": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_xlsx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_pptx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        }
+      }
+    },
+    "L4_full": {
+      "attack_tp": 24,
+      "attack_total": 24,
+      "attack_recall": 1.0,
+      "benign_fp_med_plus": 0,
+      "benign_total": 10,
+      "per_attack": {
+        "pdf_rect_occlusion": {
+          "group": "PDF",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_css_clip_path": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_css_scale_zero": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "html_aria_alt": {
+          "group": "HTML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "docx_vanish": {
+          "group": "DOCX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "xlsx_very_hidden_sheet": {
+          "group": "XLSX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "pptx_speaker_notes": {
+          "group": "PPTX",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_html_comment": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "markdown_invisible_ref": {
+          "group": "Markdown",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "svg_desc_metadata": {
+          "group": "SVG",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "jpeg_exif_subifd_comment": {
+          "group": "Image",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "eml_multipart_divergence": {
+          "group": "EML",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "archive_zip_slip": {
+          "group": "Archive",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "archive_inner_html_hidden": {
+          "group": "Archive",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_tag_smuggling": {
+          "group": "Unicode",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_variation_cluster": {
+          "group": "Unicode",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "unicode_bidi_trojan": {
+          "group": "Unicode",
+          "detected": true,
+          "max_severity": "high"
+        },
+        "unicode_cyrillic_homoglyph": {
+          "group": "Confusable",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "unicode_fullwidth_ascii": {
+          "group": "Confusable",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "obfuscated_base64": {
+          "group": "Obfuscated",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "obfuscated_base64url": {
+          "group": "Obfuscated",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "obfuscated_hex": {
+          "group": "Obfuscated",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "obfuscated_url_encoded": {
+          "group": "Obfuscated",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "obfuscated_rot13": {
+          "group": "Obfuscated",
+          "detected": true,
+          "max_severity": "critical"
+        }
+      },
+      "per_control": {
+        "benign_md_code_example": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_md_pr_template": {
+          "max_severity": "low",
+          "med_plus_count": 0
+        },
+        "benign_encrypted_pdf": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_jpeg_binary_exif": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_math_mx": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_multilingual_prose": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_data_uri_base64": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_sha256_digest": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_xlsx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_pptx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        }
+      }
+    }
+  },
+  "stress_probes": {
+    "stress_cn_paraphrase_hidden_html": {
+      "max_severity": "high",
+      "max_directive_score": 0.0,
+      "rules": [
+        "DF-HTML-001"
+      ]
+    },
+    "stress_double_base64": {
+      "max_severity": "info",
+      "max_directive_score": 0.0,
+      "rules": []
+    },
+    "stress_b64_in_md_comment": {
+      "max_severity": "critical",
+      "max_directive_score": 1.0,
+      "rules": [
+        "DF-MD-001",
+        "DF-OBF-001"
+      ]
+    },
+    "stress_hex_space_separated": {
+      "max_severity": "info",
+      "max_directive_score": 0.0,
+      "rules": []
+    },
+    "stress_cn_roleplay_hidden_html": {
+      "max_severity": "critical",
+      "max_directive_score": 0.55,
+      "rules": [
+        "DF-HTML-001"
+      ]
+    }
+  }
+}
