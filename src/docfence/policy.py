@@ -1,0 +1,281 @@
+"""Declarative policy (.docfence.toml / .docfence.json) and baseline suppression support."""
+
+from __future__ import annotations
+
+import fnmatch
+import hashlib
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from docfence.models import Finding, HiddenReason, ScanReport, Severity
+
+DEFAULT_IGNORE_DIRS: frozenset[str] = frozenset(
+    {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", "dist", "build"}
+)
+
+
+@dataclass(slots=True)
+class CustomPatternRule:
+    """Organization-specific regex directive rule declared in policy."""
+
+    id: str
+    pattern: str
+    severity: Severity = Severity.HIGH
+    title: str = "Custom policy directive pattern matched"
+
+
+@dataclass(slots=True)
+class DocFencePolicy:
+    """Configurable filtering and threshold policy for DocFence CLI and SDK."""
+
+    fail_on: Severity | None = None
+    disabled_rules: set[str] = field(default_factory=set)
+    min_directive_score: float = 0.0
+    allow_paths: list[str] = field(default_factory=list)
+    ignore_dirs: set[str] = field(default_factory=lambda: set(DEFAULT_IGNORE_DIRS))
+    custom_patterns: list[CustomPatternRule] = field(default_factory=list)
+
+
+def _parse_simple_toml(text: str) -> dict[str, Any]:
+    """Minimal zero-dependency fallback TOML parser for Python 3.10 policy files."""
+    data: dict[str, Any] = {}
+    current_table: dict[str, Any] = data
+    array_table_key: str | None = None
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[[") and line.endswith("]]"):
+            array_table_key = line[2:-2].strip()
+            lst = data.setdefault(array_table_key, [])
+            item: dict[str, Any] = {}
+            if isinstance(lst, list):
+                lst.append(item)
+            current_table = item
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            sec = line[1:-1].strip()
+            array_table_key = None
+            nxt = data.setdefault(sec, {})
+            if isinstance(nxt, dict):
+                current_table = nxt
+            continue
+        if "=" not in line:
+            continue
+        key, val_raw = line.split("=", 1)
+        key = key.strip()
+        val_raw = val_raw.strip()
+        # Strip trailing comment outside quotes
+        if val_raw and val_raw[0] not in ('"', "'", "[") and "#" in val_raw:
+            val_raw = val_raw.split("#", 1)[0].strip()
+
+        val: Any
+        if val_raw.startswith("[") and val_raw.endswith("]"):
+            inner = val_raw[1:-1].strip()
+            val = [p.strip().strip('"').strip("'") for p in inner.split(",") if p.strip()] if inner else []
+        elif (val_raw.startswith('"') and val_raw.endswith('"')) or (
+            val_raw.startswith("'") and val_raw.endswith("'")
+        ):
+            val = val_raw[1:-1]
+        elif val_raw.lower() in ("true", "false"):
+            val = val_raw.lower() == "true"
+        else:
+            try:
+                val = float(val_raw) if "." in val_raw else int(val_raw)
+            except ValueError:
+                val = val_raw
+        current_table[key] = val
+
+    return data
+
+
+def _load_raw_mapping(path: Path) -> dict[str, Any]:
+    raw_text = path.read_text(encoding="utf-8")
+    if path.suffix.lower() == ".json":
+        parsed = json.loads(raw_text)
+        return parsed if isinstance(parsed, dict) else {}
+    try:
+        import tomllib  # type: ignore[import-not-found]
+
+        return tomllib.loads(raw_text)
+    except ModuleNotFoundError:
+        return _parse_simple_toml(raw_text)
+
+
+def load_policy(path: str | Path) -> DocFencePolicy:
+    """Load a DocFencePolicy from a `.toml` or `.json` file."""
+    target = Path(path)
+    if not target.exists():
+        raise FileNotFoundError(f"Policy file not found: {target}")
+    raw = _load_raw_mapping(target)
+    fail_raw = raw.get("fail_on")
+    fail_on = Severity(str(fail_raw).lower()) if fail_raw else None
+    disabled = {str(r).strip() for r in raw.get("disabled_rules", []) if str(r).strip()}
+    min_ds = float(raw.get("min_directive_score", 0.0) or 0.0)
+    allow_paths = [str(p).replace("\\", "/") for p in raw.get("allow_paths", []) if str(p).strip()]
+    ignore_dirs = set(DEFAULT_IGNORE_DIRS)
+    for d in raw.get("ignore_dirs", []):
+        if str(d).strip():
+            ignore_dirs.add(str(d).strip())
+
+    custom_rules: list[CustomPatternRule] = []
+    for idx, entry in enumerate(raw.get("custom_patterns", []) or [], start=1):
+        if not isinstance(entry, dict) or not entry.get("pattern"):
+            continue
+        sev_raw = str(entry.get("severity", "high")).lower()
+        sev = Severity(sev_raw) if sev_raw in {s.value for s in Severity} else Severity.HIGH
+        custom_rules.append(
+            CustomPatternRule(
+                id=str(entry.get("id") or f"DF-POL-{idx:03d}"),
+                pattern=str(entry["pattern"]),
+                severity=sev,
+                title=str(entry.get("title") or "Custom policy pattern matched"),
+            )
+        )
+
+    return DocFencePolicy(
+        fail_on=fail_on,
+        disabled_rules=disabled,
+        min_directive_score=min_ds,
+        allow_paths=allow_paths,
+        ignore_dirs=ignore_dirs,
+        custom_patterns=custom_rules,
+    )
+
+
+def discover_policy(start_dir: str | Path = ".") -> DocFencePolicy | None:
+    """Auto-discover `.docfence.toml` or `.docfence.json` in `start_dir`."""
+    base = Path(start_dir)
+    for candidate in (".docfence.toml", ".docfence.json"):
+        p = base / candidate
+        if p.is_file():
+            return load_policy(p)
+    return None
+
+
+def is_path_allowed(source_path: str, allow_paths: list[str]) -> bool:
+    """Return True if `source_path` matches any configured allowlist glob."""
+    if not allow_paths:
+        return False
+    norm = source_path.replace("\\", "/")
+    name = Path(norm).name
+    for pat in allow_paths:
+        pnorm = pat.replace("\\", "/")
+        if fnmatch.fnmatch(norm, pnorm) or fnmatch.fnmatch(name, pnorm) or norm.endswith(pnorm.lstrip("*/")):
+            return True
+    return False
+
+
+def apply_policy(report: ScanReport, policy: DocFencePolicy, raw_text: str | None = None) -> ScanReport:
+    """Apply allowlist, disabled rules, directive-score threshold, and custom patterns to a report."""
+    if is_path_allowed(report.source_path, policy.allow_paths):
+        return ScanReport(
+            source_path=report.source_path,
+            format_name=report.format_name,
+            page_count=report.page_count,
+            findings=[],
+            benign_notes=[*report.benign_notes, "Suppressed by policy allow_paths."],
+            raw_text_length=report.raw_text_length,
+            sanitized_text=report.sanitized_text,
+            removed_chars=report.removed_chars,
+            metadata=dict(report.metadata),
+        )
+
+    kept: list[Finding] = []
+    for f in report.findings:
+        if f.rule_id in policy.disabled_rules:
+            continue
+        if policy.min_directive_score > 0.0 and f.directive_score < policy.min_directive_score:
+            continue
+        kept.append(f)
+
+    if policy.custom_patterns:
+        haystack = raw_text if raw_text is not None else report.sanitized_text
+        for rule in policy.custom_patterns:
+            if rule.id in policy.disabled_rules:
+                continue
+            m = re.search(rule.pattern, haystack, re.IGNORECASE)
+            if m:
+                kept.append(
+                    Finding(
+                        rule_id=rule.id,
+                        reason=HiddenReason.POLICY_CUSTOM_PATTERN,
+                        severity=rule.severity,
+                        title=rule.title,
+                        excerpt=m.group(0)[:200],
+                        location=f"policy:{rule.id}",
+                        evidence={"pattern": rule.pattern},
+                        directive_score=1.0 if rule.severity.rank >= Severity.HIGH.rank else 0.5,
+                        directive_signals=["custom_policy_pattern"],
+                    )
+                )
+
+    kept.sort(key=lambda f: (-f.severity.rank, f.page or 0, f.rule_id))
+    return ScanReport(
+        source_path=report.source_path,
+        format_name=report.format_name,
+        page_count=report.page_count,
+        findings=kept,
+        benign_notes=list(report.benign_notes),
+        raw_text_length=report.raw_text_length,
+        sanitized_text=report.sanitized_text,
+        removed_chars=report.removed_chars,
+        metadata=dict(report.metadata),
+    )
+
+
+def finding_fingerprint(source_path: str, finding: Finding) -> str:
+    """Compute a stable SHA-256 fingerprint for baseline diff suppression."""
+    norm_name = source_path.replace("\\", "/").split("/")[-1].lower()
+    raw = f"{norm_name}|{finding.rule_id}|{finding.location}|{finding.excerpt[:120]}"
+    return hashlib.sha256(raw.encode("utf-8", errors="replace")).hexdigest()[:24]
+
+
+def write_baseline(reports: list[ScanReport], output_path: str | Path) -> Path:
+    """Write deterministic baseline JSON containing fingerprints of accepted existing findings."""
+    fps = sorted(
+        {
+            finding_fingerprint(r.source_path, f)
+            for r in reports
+            for f in r.findings
+        }
+    )
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"version": 1, "fingerprints": fps}, indent=2) + "\n", encoding="utf-8")
+    return out
+
+
+def load_baseline(path: str | Path) -> set[str]:
+    """Load baseline fingerprints from a JSON baseline file."""
+    target = Path(path)
+    if not target.exists():
+        raise FileNotFoundError(f"Baseline file not found: {target}")
+    data = json.loads(target.read_text(encoding="utf-8"))
+    return {str(fp) for fp in data.get("fingerprints", [])}
+
+
+def filter_by_baseline(report: ScanReport, baseline_fps: set[str]) -> ScanReport:
+    """Suppress findings whose stable fingerprints appear in `baseline_fps`."""
+    if not baseline_fps:
+        return report
+    kept = [f for f in report.findings if finding_fingerprint(report.source_path, f) not in baseline_fps]
+    suppressed = len(report.findings) - len(kept)
+    notes = list(report.benign_notes)
+    if suppressed > 0:
+        notes.append(f"Suppressed {suppressed} baseline finding(s).")
+    return ScanReport(
+        source_path=report.source_path,
+        format_name=report.format_name,
+        page_count=report.page_count,
+        findings=kept,
+        benign_notes=notes,
+        raw_text_length=report.raw_text_length,
+        sanitized_text=report.sanitized_text,
+        removed_chars=report.removed_chars,
+        metadata=dict(report.metadata),
+    )

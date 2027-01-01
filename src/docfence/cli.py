@@ -12,6 +12,15 @@ from docfence.canary import SUPPORTED_CANARY_VECTORS, embed_canary, verify_canar
 from docfence.engine import report_to_sarif, scan_file
 from docfence.mcp_server import serve_stdio
 from docfence.models import ScanReport, Severity
+from docfence.policy import (
+    apply_policy,
+    discover_policy,
+    filter_by_baseline,
+    load_baseline,
+    load_policy,
+    write_baseline,
+)
+from docfence.scanner import dump_directory_sarif, render_directory_html, scan_directory
 from docfence.xray.renderer import render_html_report, render_pdf_xray
 
 
@@ -132,6 +141,25 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Exit with code 1 if any finding meets or exceeds this severity",
     )
+    scan_cmd.add_argument("--policy", type=Path, default=None, help="Path to .docfence.toml/.json policy file")
+    scan_cmd.add_argument("--baseline", type=Path, default=None, help="Suppress findings listed in baseline JSON")
+    scan_cmd.add_argument("--write-baseline", type=Path, default=None, help="Write accepted finding fingerprints JSON")
+
+    scandir_cmd = sub.add_parser("scan-dir", help="Recursively scan supported documents across a directory tree")
+    scandir_cmd.add_argument("directory", type=Path, help="Root directory to scan")
+    scandir_cmd.add_argument("--policy", type=Path, default=None, help="Path to .docfence.toml/.json policy file")
+    scandir_cmd.add_argument("--baseline", type=Path, default=None, help="Suppress findings listed in baseline JSON")
+    scandir_cmd.add_argument("--write-baseline", type=Path, default=None, help="Write accepted finding fingerprints JSON")
+    scandir_cmd.add_argument("--include-text", action="store_true", help="Also scan .txt/.log/.csv files")
+    scandir_cmd.add_argument("--html", type=Path, default=None, help="Write HTML summary dashboard")
+    scandir_cmd.add_argument("--sarif", dest="sarif_out", type=Path, default=None, help="Write combined SARIF 2.1.0 report")
+    scandir_cmd.add_argument("--json", dest="as_json", action="store_true", help="Output machine-readable JSON")
+    scandir_cmd.add_argument(
+        "--fail-on",
+        choices=["info", "low", "medium", "high", "critical"],
+        default=None,
+        help="Exit with code 1 if any finding meets or exceeds this severity",
+    )
 
     demo_cmd = sub.add_parser("demo", help="Generate a synthetic attack PDF, scan it, and produce an X-Ray PNG")
     demo_cmd.add_argument("--out-dir", type=Path, default=Path("docfence_demo"), help="Directory for demo artifacts")
@@ -198,7 +226,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "scan":
+        policy = load_policy(args.policy) if args.policy is not None else discover_policy()
         report = scan_file(args.path)
+        if policy is not None:
+            raw_text = args.path.read_text(encoding="utf-8", errors="ignore") if policy.custom_patterns else None
+            report = apply_policy(report, policy, raw_text=raw_text)
+        if args.baseline is not None:
+            report = filter_by_baseline(report, load_baseline(args.baseline))
+        if args.write_baseline is not None:
+            write_baseline([report], args.write_baseline)
 
         xray_written: Path | None = None
         if args.xray is not None:
@@ -223,7 +259,41 @@ def main(argv: list[str] | None = None) -> int:
         else:
             _print_terminal_report(report)
 
-        if args.fail_on is not None and report.exceeds(Severity(args.fail_on)):
+        fail_sev = Severity(args.fail_on) if args.fail_on is not None else (policy.fail_on if policy else None)
+        if fail_sev is not None and report.exceeds(fail_sev):
+            return 1
+        return 0
+
+    if args.command == "scan-dir":
+        policy = load_policy(args.policy) if args.policy is not None else discover_policy(args.directory)
+        baseline_fps = load_baseline(args.baseline) if args.baseline is not None else None
+        result = scan_directory(
+            args.directory,
+            policy=policy,
+            baseline_fps=baseline_fps,
+            include_text_files=args.include_text,
+        )
+        if args.write_baseline is not None:
+            write_baseline(result.reports, args.write_baseline)
+        if args.html is not None:
+            render_directory_html(result, args.html)
+        if args.sarif_out is not None:
+            dump_directory_sarif(result, args.sarif_out)
+        if args.as_json:
+            print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+        else:
+            print(f"DocFence v{__version__} — Directory Scan")
+            print(f"  Root    : {result.root_dir}")
+            print(
+                f"  Summary : scanned={result.scanned_files} flagged={result.flagged_files} "
+                f"findings={result.total_findings} max={result.max_severity.value.upper()} errors={len(result.errors)}"
+            )
+            for rep in result.reports:
+                if rep.findings:
+                    rules = ", ".join(sorted({f.rule_id for f in rep.findings}))
+                    print(f"  - [{rep.max_severity.value.upper()}] {rep.source_path} ({len(rep.findings)}f: {rules})")
+        fail_sev = Severity(args.fail_on) if args.fail_on is not None else (policy.fail_on if policy else None)
+        if fail_sev is not None and result.exceeds(fail_sev):
             return 1
         return 0
 

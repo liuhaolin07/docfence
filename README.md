@@ -47,10 +47,13 @@ pip install docfence
 # 1. Scan any PDF, HTML, DOCX, SVG, image, EML, Markdown, or text file
 docfence scan resume.pdf --xray xray.png --html report.html --clean safe.txt --fail-on high
 
-# 2. Export SARIF 2.1.0 for CI / GitHub Code Scanning
+# 2. Scan an entire directory tree with policy (.docfence.toml) & baseline suppression
+docfence scan-dir ./docs --policy .docfence.toml --write-baseline .docfence-baseline.json --html summary.html --sarif results.sarif --fail-on high
+
+# 3. Export SARIF 2.1.0 for CI / GitHub Code Scanning
 docfence scan paper.pdf --sarif results.sarif --fail-on high
 
-# 3. Authorized defensive canary self-test (embeds benign test markers into a COPY & verifies detection)
+# 4. Authorized defensive canary self-test (embeds benign test markers into a COPY & verifies detection)
 docfence canary list
 docfence canary embed clean.pdf --vector white-text --verify --xray check_xray.png
 ```
