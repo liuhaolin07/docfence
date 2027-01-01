@@ -4,4 +4,4 @@
   entry: python -I -X utf8 -m docfence._batch
   args: [--fail-on, high, --]
   types: [file]
-  files: '(?i)\.(pdf|docx|html?|xhtml|md|mdx|markdown|txt|svg|png|jpe?g|webp|eml)$'
+  files: '(?i)\.(pdf|docx|xlsx|pptx|ics|html?|xhtml|md|mdx|markdown|txt|svg|png|jpe?g|webp|eml|zip|tar|tgz|tar\.gz|tar\.bz2|tar\.xz)$'

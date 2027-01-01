@@ -100,7 +100,7 @@ def scan_directory(
             rep = scan_file(fp, registry=reg)
             if policy is not None:
                 raw_text = fp.read_text(encoding="utf-8", errors="ignore") if policy.custom_patterns else None
-                rep = apply_policy(rep, policy, raw_text=raw_text)
+                rep = apply_policy(rep, policy, raw_text=raw_text, base_dir=target)
             if baseline_fps:
                 rep = filter_by_baseline(rep, baseline_fps)
             reports.append(rep)

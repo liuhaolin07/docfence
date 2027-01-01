@@ -33,7 +33,8 @@ HIDDEN_PREFIX = "X-"
 # A parameter that carries text a client may show as a tooltip, such as an attendee name.
 TEXT_PARAMETERS = ("CN",)
 HTML_PROPERTIES = ("DESCRIPTION", HIDDEN_PREFIX + "ALT-DESC")
-UNESCAPES = (("\\n", "\n"), ("\\N", "\n"), ("\\,", ","), ("\\;", ";"), ("\\\\", "\\"))
+_UNESCAPE_RE = re.compile(r"\\([nN,;\\])")
+_UNESCAPE_MAP = {"n": "\n", "N": "\n", ",": ",", ";": ";", "\\": "\\"}
 
 
 class IcsParser(DocumentParser):
@@ -153,10 +154,8 @@ def _unfold(raw: str) -> list[str]:
 
 
 def _unescape(value: str) -> str:
-    """Undo the text escapes of RFC-5545, so that a directive reads as it means."""
-    for escaped, plain in UNESCAPES:
-        value = value.replace(escaped, plain)
-    return value
+    """Undo RFC-5545 text escapes in a single pass so `\\\\n` stays literal `\\n`."""
+    return _UNESCAPE_RE.sub(lambda m: _UNESCAPE_MAP[m.group(1)], value)
 
 
 def _properties(lines: list[str]) -> Iterator[tuple[str, dict[str, str], str]]:

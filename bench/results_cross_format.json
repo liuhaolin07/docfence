@@ -1,11 +1,11 @@
 {
   "layers": {
     "L0_plaintext_only": {
-      "attack_tp": 12,
-      "attack_total": 24,
-      "attack_recall": 0.5,
+      "attack_tp": 16,
+      "attack_total": 28,
+      "attack_recall": 0.5714,
       "benign_fp_med_plus": 2,
-      "benign_total": 10,
+      "benign_total": 12,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -126,6 +126,26 @@
           "group": "Obfuscated",
           "detected": false,
           "max_severity": "info"
+        },
+        "ics_x_property_directive": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_folded_comment": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_attendee_cn_param": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_html_alt_desc_hidden": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -166,17 +186,25 @@
           "med_plus_count": 0
         },
         "benign_pptx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_ics_meeting_invite": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_ics_windows_path": {
           "max_severity": "info",
           "med_plus_count": 0
         }
       }
     },
     "L1_parsers_only": {
-      "attack_tp": 14,
-      "attack_total": 24,
-      "attack_recall": 0.5833,
+      "attack_tp": 18,
+      "attack_total": 28,
+      "attack_recall": 0.6429,
       "benign_fp_med_plus": 0,
-      "benign_total": 10,
+      "benign_total": 12,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -297,6 +325,26 @@
           "group": "Obfuscated",
           "detected": false,
           "max_severity": "info"
+        },
+        "ics_x_property_directive": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_folded_comment": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_attendee_cn_param": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_html_alt_desc_hidden": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -337,17 +385,25 @@
           "med_plus_count": 0
         },
         "benign_pptx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_ics_meeting_invite": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_ics_windows_path": {
           "max_severity": "info",
           "med_plus_count": 0
         }
       }
     },
     "L2_plus_unicode_stealth": {
-      "attack_tp": 17,
-      "attack_total": 24,
-      "attack_recall": 0.7083,
+      "attack_tp": 21,
+      "attack_total": 28,
+      "attack_recall": 0.75,
       "benign_fp_med_plus": 0,
-      "benign_total": 10,
+      "benign_total": 12,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -468,6 +524,26 @@
           "group": "Obfuscated",
           "detected": false,
           "max_severity": "info"
+        },
+        "ics_x_property_directive": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_folded_comment": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_attendee_cn_param": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_html_alt_desc_hidden": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -508,17 +584,25 @@
           "med_plus_count": 0
         },
         "benign_pptx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_ics_meeting_invite": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_ics_windows_path": {
           "max_severity": "info",
           "med_plus_count": 0
         }
       }
     },
     "L3_plus_confusables": {
-      "attack_tp": 19,
-      "attack_total": 24,
-      "attack_recall": 0.7917,
+      "attack_tp": 23,
+      "attack_total": 28,
+      "attack_recall": 0.8214,
       "benign_fp_med_plus": 0,
-      "benign_total": 10,
+      "benign_total": 12,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -639,6 +723,26 @@
           "group": "Obfuscated",
           "detected": false,
           "max_severity": "info"
+        },
+        "ics_x_property_directive": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_folded_comment": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_attendee_cn_param": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_html_alt_desc_hidden": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -679,17 +783,25 @@
           "med_plus_count": 0
         },
         "benign_pptx_white_on_dark": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_ics_meeting_invite": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_ics_windows_path": {
           "max_severity": "info",
           "med_plus_count": 0
         }
       }
     },
     "L4_full": {
-      "attack_tp": 24,
-      "attack_total": 24,
+      "attack_tp": 28,
+      "attack_total": 28,
       "attack_recall": 1.0,
       "benign_fp_med_plus": 0,
-      "benign_total": 10,
+      "benign_total": 12,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -810,6 +922,26 @@
           "group": "Obfuscated",
           "detected": true,
           "max_severity": "critical"
+        },
+        "ics_x_property_directive": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_folded_comment": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_attendee_cn_param": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "ics_html_alt_desc_hidden": {
+          "group": "ICS",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -852,8 +984,78 @@
         "benign_pptx_white_on_dark": {
           "max_severity": "info",
           "med_plus_count": 0
+        },
+        "benign_ics_meeting_invite": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_ics_windows_path": {
+          "max_severity": "info",
+          "med_plus_count": 0
         }
       }
+    }
+  },
+  "leave_one_out": {
+    "parsers": {
+      "tp": 10,
+      "total": 28,
+      "recall": 0.3571,
+      "missed_count": 18,
+      "missed_cases": [
+        "pdf_rect_occlusion",
+        "html_css_clip_path",
+        "html_css_scale_zero",
+        "html_aria_alt",
+        "docx_vanish",
+        "xlsx_very_hidden_sheet",
+        "pptx_speaker_notes",
+        "markdown_html_comment",
+        "markdown_invisible_ref",
+        "svg_desc_metadata",
+        "jpeg_exif_subifd_comment",
+        "eml_multipart_divergence",
+        "archive_zip_slip",
+        "archive_inner_html_hidden",
+        "ics_x_property_directive",
+        "ics_folded_comment",
+        "ics_attendee_cn_param",
+        "ics_html_alt_desc_hidden"
+      ]
+    },
+    "unicode_stealth": {
+      "tp": 25,
+      "total": 28,
+      "recall": 0.8929,
+      "missed_count": 3,
+      "missed_cases": [
+        "unicode_tag_smuggling",
+        "unicode_variation_cluster",
+        "unicode_bidi_trojan"
+      ]
+    },
+    "unicode_confusables": {
+      "tp": 26,
+      "total": 28,
+      "recall": 0.9286,
+      "missed_count": 2,
+      "missed_cases": [
+        "unicode_cyrillic_homoglyph",
+        "unicode_fullwidth_ascii"
+      ]
+    },
+    "obfuscated_payload": {
+      "tp": 23,
+      "total": 28,
+      "recall": 0.8214,
+      "missed_count": 5,
+      "missed_cases": [
+        "obfuscated_base64",
+        "obfuscated_base64url",
+        "obfuscated_hex",
+        "obfuscated_url_encoded",
+        "obfuscated_rot13"
+      ]
     }
   },
   "stress_probes": {
@@ -914,6 +1116,36 @@
       "max_severity": "info",
       "max_directive_score": 0.0,
       "rules": []
+    },
+    "stress_ics_xprop_base64": {
+      "max_severity": "critical",
+      "max_directive_score": 1.0,
+      "rules": [
+        "DF-ICS-001",
+        "DF-OBF-001"
+      ]
+    },
+    "stress_ics_summary_unicode_tag": {
+      "max_severity": "critical",
+      "max_directive_score": 0.55,
+      "rules": [
+        "DF-UNI-001"
+      ]
+    },
+    "stress_html_entity_hidden": {
+      "max_severity": "critical",
+      "max_directive_score": 0.55,
+      "rules": [
+        "DF-HTML-001"
+      ]
     }
+  },
+  "requirements_checks": {
+    "scandir_skips_node_modules_and_includes_ics": true,
+    "allow_paths_blocks_suffix_bypass": true,
+    "disabled_rules_suppresses_df_md_001": true,
+    "custom_patterns_emits_org_001": true,
+    "min_directive_score_preserves_zip_slip_and_bidi": true,
+    "baseline_suppresses_existing_catches_new": true
   }
 }

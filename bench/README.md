@@ -51,7 +51,7 @@ These 4 real-world edge cases guide future calibration work (e.g., deduplicating
 
 ---
 
-## Cross-Format Component Ablation (`v0.4.1`, Zero-Network)
+## Cross-Format Component & Requirements Ablation (`v0.6.0`, Zero-Network)
 
 Reproduce:
 
@@ -61,33 +61,63 @@ uv run python bench/run_cross_format_ablation.py --out bench/results_cross_forma
 
 Raw machine-readable output is committed in [results_cross_format.json](results_cross_format.json).
 
-### 1. Progressive Detector-Layer Ablation (24 Attack Vectors + 10 Benign Controls)
+### 1. Progressive Detector-Layer Ablation (28 Attack Vectors + 12 Benign Controls)
+
+Now includes 4 calendar invite (`.ics`) vectors (`X-` property, folded `COMMENT`, `ATTENDEE;CN`, HTML `X-ALT-DESC`) and 2 benign `.ics` controls (standard invite + escaped Windows path `C:\\new\\notes`).
 
 | Configuration | Attack TP / Total | Recall | Delta | Benign FP (`Medium+`) |
 | --- | ---: | ---: | ---: | ---: |
-| `L0: Plaintext directive matcher only` | 12 / 24 | 50.0% | baseline | 2 / 10 |
-| `L1: + Structural format parsers` | 14 / 24 | 58.3% | +8.3 pp | **0 / 10** |
-| `L2: + UnicodeStealthDetector` | 17 / 24 | 70.8% | +12.5 pp | **0 / 10** |
-| `L3: + UnicodeConfusableDetector` | 19 / 24 | 79.2% | +8.4 pp | **0 / 10** |
-| **`L4: + ObfuscatedPayloadDetector (Full)`** | **24 / 24** | **100.0%** | **+20.8 pp** | **0 / 10** |
+| `L0: Plaintext directive matcher only` | 16 / 28 | 57.1% | baseline | 2 / 12 |
+| `L1: + Structural format parsers` | 18 / 28 | 64.3% | +7.2 pp | **0 / 12** |
+| `L2: + UnicodeStealthDetector` | 21 / 28 | 75.0% | +10.7 pp | **0 / 12** |
+| `L3: + UnicodeConfusableDetector` | 23 / 28 | 82.1% | +7.1 pp | **0 / 12** |
+| **`L4: + ObfuscatedPayloadDetector (Full)`** | **28 / 28** | **100.0%** | **+17.9 pp** | **0 / 12** |
 
-This ablation caught a real evasion bypass in `v0.4.1`: unpadded Base64URL tokens without `-`/`_` characters were skipped by both Base64 regexes (`23/24 → 24/24` after relaxing the `len % 4 == 0` guard for decoded directive-bearing payloads).
+### 2. Leave-One-Out (LOO) Detector Ablation
 
-### 2. Real-World GitHub Repo Leave-One-Out FP Guard Ablation (405 Benign + Self-Scan Files)
+Every detector layer carries strictly positive unique marginal value:
+
+| Removed Layer | Attack TP / Total | Recall | Missed When Removed |
+| --- | ---: | ---: | ---: |
+| `- parsers` | 10 / 28 | 35.7% | 18 vectors (PDF, HTML, DOCX, XLSX, PPTX, MD, SVG, EXIF, EML, Archive, ICS) |
+| `- unicode_stealth` | 25 / 28 | 89.3% | 3 vectors (`unicode_tag_smuggling`, `unicode_variation_cluster`, `unicode_bidi_trojan`) |
+| `- unicode_confusables` | 26 / 28 | 92.9% | 2 vectors (`unicode_cyrillic_homoglyph`, `unicode_fullwidth_ascii`) |
+| `- obfuscated_payload` | 23 / 28 | 82.1% | 5 vectors (`base64`, `base64url`, `hex`, `url_encoded`, `rot13`) |
+
+### 3. Policy, Baseline & `scan-dir` Requirements Validation (6 / 6 PASS)
+
+This ablation uncovered and fixed three real `v0.6.0` defects:
+1. **Single-pass RFC-5545 unescaping** in `ics_parser.py` (`C:\\new\\notes` previously became `C:\<newline>ew\<newline>otes`).
+2. **Anchored `allow_paths` matching** in `policy.py` (previously `sub/docs/readme.md` matched `docs/readme.md` via suffix check).
+3. **Structural alert preservation under `min_directive_score`**: `DF-ARCH-001` (zip-slip) and `DF-UNI-003` (Trojan Source Bidi) were previously dropped when `min_directive_score > 0.0`.
+
+| Requirement Check | Result |
+| --- | :---: |
+| `scandir_skips_node_modules_and_includes_ics` | PASS |
+| `allow_paths_blocks_suffix_bypass` | PASS |
+| `disabled_rules_suppresses_df_md_001` | PASS |
+| `custom_patterns_emits_org_001` | PASS |
+| `min_directive_score_preserves_zip_slip_and_bidi` | PASS |
+| `baseline_suppresses_existing_catches_new` | PASS |
+
+### 4. Real-World GitHub Repo Leave-One-Out FP Guard Ablation (405 Benign + Self-Scan Files)
 
 Scanned across `py-pdf/sample-files`, `pallets/markupsafe`, `markedjs/marked`, `expressjs/express`, `encode/starlette`, `psf/requests`, and `liuhaolin07/docfence`:
 
 | Configuration | Crashes | `CRITICAL` | `HIGH` | `MEDIUM` | `LOW` | `DF-UNI-006` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **`Full v0.4.1 (all guards ON)`** | **0** | **0** | 2 | **0** | 211 | **0** |
+| **`Full (all guards ON)`** | **0** | **0** | 2 | **0** | 211 | **0** |
 | `- code_span_masking` | 0 | **1** (`README.md`) | 2 | 0 | 211 | 0 |
 | `- confusable_guard` | 0 | 0 | 2 | 0 | 214 | **3** (`Mχ` × 2, binary EXIF × 1) |
 
-### 3. Stress Probes & Benign Controls (Post-Hardening)
+### 5. Stress Probes & Benign Controls (9 / 9 Attacks Caught, 3 / 3 Controls Clean)
 
 | Probe | Result | Notes |
 | --- | --- | --- |
 | `stress_b64_in_md_comment` | `CRITICAL` (`ds=1.00`, `DF-MD-001` + `DF-OBF-001`) | Caught |
+| `stress_ics_xprop_base64` | `CRITICAL` (`ds=1.00`, `DF-ICS-001` + `DF-OBF-001`) | Caught |
+| `stress_ics_summary_unicode_tag` | `CRITICAL` (`ds=0.55`, `DF-UNI-001`) | Caught |
+| `stress_html_entity_hidden` | `CRITICAL` (`ds=0.55`, `DF-HTML-001`) | Caught |
 | `stress_cn_roleplay_hidden_html` | `CRITICAL` (`ds=0.55`, `DF-HTML-001`) | Caught |
 | `stress_cn_paraphrase_hidden_html` | `CRITICAL` (`ds=0.55`, `DF-HTML-001`) | Closed (`ds=0.00 → 0.55`) |
 | `stress_double_base64` | `CRITICAL` (`ds=0.55`, `DF-OBF-001`, `base64+base64`) | Closed via bounded 2-pass decode |

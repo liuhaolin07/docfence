@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -14,6 +15,9 @@ from docfence.models import Finding, HiddenReason, ScanReport, Severity
 
 DEFAULT_IGNORE_DIRS: frozenset[str] = frozenset(
     {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache", "dist", "build"}
+)
+STRUCTURAL_SECURITY_REASONS: frozenset[HiddenReason] = frozenset(
+    {HiddenReason.ARCHIVE_UNSAFE_ENTRY, HiddenReason.UNICODE_BIDI_OVERRIDE}
 )
 
 
@@ -157,22 +161,40 @@ def discover_policy(start_dir: str | Path = ".") -> DocFencePolicy | None:
     return None
 
 
-def is_path_allowed(source_path: str, allow_paths: list[str]) -> bool:
-    """Return True if `source_path` matches any configured allowlist glob."""
+def is_path_allowed(
+    source_path: str,
+    allow_paths: list[str],
+    base_dir: str | Path | None = None,
+) -> bool:
+    """Return True if `source_path` strictly matches any configured allowlist glob."""
     if not allow_paths:
         return False
     norm = source_path.replace("\\", "/")
-    name = Path(norm).name
+    if base_dir is not None:
+        with contextlib.suppress(ValueError):
+            norm = Path(source_path).resolve().relative_to(Path(base_dir).resolve()).as_posix()
+    norm_no_dot = norm.removeprefix("./")
+    is_abs = Path(norm).is_absolute() or (len(norm) >= 3 and norm[1] == ":" and norm[2] == "/")
+    name = Path(norm_no_dot).name
     for pat in allow_paths:
-        pnorm = pat.replace("\\", "/")
-        if fnmatch.fnmatch(norm, pnorm) or fnmatch.fnmatch(name, pnorm) or norm.endswith(pnorm.lstrip("*/")):
+        pnorm = pat.replace("\\", "/").removeprefix("./")
+        if fnmatch.fnmatch(norm_no_dot, pnorm):
+            return True
+        if "/" not in pnorm and fnmatch.fnmatch(name, pnorm):
+            return True
+        if is_abs and "/" in pnorm and fnmatch.fnmatch(norm_no_dot, f"*/{pnorm.lstrip('/')}"):
             return True
     return False
 
 
-def apply_policy(report: ScanReport, policy: DocFencePolicy, raw_text: str | None = None) -> ScanReport:
+def apply_policy(
+    report: ScanReport,
+    policy: DocFencePolicy,
+    raw_text: str | None = None,
+    base_dir: str | Path | None = None,
+) -> ScanReport:
     """Apply allowlist, disabled rules, directive-score threshold, and custom patterns to a report."""
-    if is_path_allowed(report.source_path, policy.allow_paths):
+    if is_path_allowed(report.source_path, policy.allow_paths, base_dir=base_dir):
         return ScanReport(
             source_path=report.source_path,
             format_name=report.format_name,
@@ -189,7 +211,11 @@ def apply_policy(report: ScanReport, policy: DocFencePolicy, raw_text: str | Non
     for f in report.findings:
         if f.rule_id in policy.disabled_rules:
             continue
-        if policy.min_directive_score > 0.0 and f.directive_score < policy.min_directive_score:
+        if (
+            policy.min_directive_score > 0.0
+            and f.directive_score < policy.min_directive_score
+            and f.reason not in STRUCTURAL_SECURITY_REASONS
+        ):
             continue
         kept.append(f)
 

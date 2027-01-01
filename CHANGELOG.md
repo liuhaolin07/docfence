@@ -3,10 +3,18 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
-## [Unreleased]
+## [0.6.0] - 2027-01-01
 
 ### Added
-- **Calendar invite parser** (`src/docfence/parsers/ics_parser.py`): supports `.ics`, unfolds RFC-5545 continuation lines and unescapes `\n`, then reports a directive carried by a property a calendar client does not draw (`X-*`, `COMMENT`, or the `CN` parameter of an attendee) or hidden inside an HTML `DESCRIPTION` / `X-ALT-DESC` (`DF-ICS-001`, `DF-ICS-002`).
+- **Calendar invite parser** (`src/docfence/parsers/ics_parser.py`): supports `.ics`, unfolds RFC-5545 continuation lines and unescapes text escapes, then reports directives carried by non-visible properties (`X-*`, `COMMENT`, or attendee/organizer `CN` parameters) or hidden inside HTML `DESCRIPTION` / `X-ALT-DESC` (`DF-ICS-001`, `DF-ICS-002`), contributed by `@SaltGardenia` (`#44`, closes `#37`).
+- **CI & editor setup cookbook** (`docs/ci-and-editor-guide.md`): step-by-step GitHub Code Scanning, VS Code SARIF Viewer, pre-commit, and `.docfence.toml` policy guide, contributed by `@hamim7xa-eng` (`#45`, closes `#39`); updated pinned snippets to `v0.6.0`.
+- **Expanded 28-vector / 12-control ablation benchmark with LOO & policy checks** (`bench/run_cross_format_ablation.py`, `bench/results_cross_format.json`): adds 4 `.ics` attack vectors, 2 benign `.ics` controls, Leave-One-Out (LOO) layer ablation (every detector layer carries positive marginal value), 6/6 policy/baseline/`scan-dir` requirements checks, and 3 new stress probes (9/9 attacks caught, 3/3 controls clean).
+- **Pre-commit hook format coverage** (`.pre-commit-hooks.yaml`): added `.ics`, `.xlsx`, `.pptx`, `.zip`, `.tar`, `.tgz`, `.tar.gz`, `.tar.bz2`, and `.tar.xz`.
+
+### Fixed
+- **Single-pass RFC-5545 unescaping** (`src/docfence/parsers/ics_parser.py`): prevented `\\n` (e.g., Windows paths like `C:\\new\\notes`) from being corrupted into literal backslash + newline.
+- **Anchored `allow_paths` matching** (`src/docfence/policy.py`, `src/docfence/scanner.py`): removed the suffix-matching loophole that let `sub/docs/readme.md` match `docs/readme.md` and added `base_dir` relativization in `scan_directory()`.
+- **Structural security alert preservation under `min_directive_score`** (`src/docfence/policy.py`): preserved `ARCHIVE_UNSAFE_ENTRY` (`DF-ARCH-001` zip-slip) and `UNICODE_BIDI_OVERRIDE` (`DF-UNI-003` Trojan Source) when `min_directive_score > 0.0` (explicit `disabled_rules` still controls them).
 
 ## [0.5.0] - 2027-01-01
 

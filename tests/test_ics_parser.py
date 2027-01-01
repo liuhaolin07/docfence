@@ -96,3 +96,17 @@ def test_escaped_and_folded_directive(tmp_path: Path) -> None:
     report = _scan(tmp_path, "renewal.ics", text)
     assert [f.location for f in report.findings] == ["ics:property:COMMENT"]
     assert "system prompt" in report.findings[0].excerpt
+
+
+def test_single_pass_unescape_preserves_windows_paths(tmp_path: Path) -> None:
+    text = (
+        "BEGIN:VCALENDAR\n"
+        "BEGIN:VEVENT\n"
+        "SUMMARY:Backup\n"
+        "DESCRIPTION:Folder is C:\\\\new\\\\notes\\nLine 2\n"
+        "END:VEVENT\n"
+        "END:VCALENDAR\n"
+    )
+    report = _scan(tmp_path, "backup.ics", text)
+    assert report.findings == []
+    assert "C:\\new\\notes\nLine 2" in report.sanitized_text
