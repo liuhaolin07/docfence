@@ -2,6 +2,7 @@
 
 from docfence.parsers.archive_parser import ArchiveParser
 from docfence.parsers.base import DocumentParser
+from docfence.parsers.config_parser import ConfigParser
 from docfence.parsers.docx_parser import DocxParser
 from docfence.parsers.eml_parser import EmlParser
 from docfence.parsers.html_parser import HtmlParser
@@ -15,6 +16,7 @@ from docfence.parsers.xlsx_parser import XlsxParser
 
 __all__ = [
     "ArchiveParser",
+    "ConfigParser",
     "DocumentParser",
     "DocxParser",
     "EmlParser",

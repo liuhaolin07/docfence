@@ -12,7 +12,7 @@ class TextParser(DocumentParser):
     """Fallback parser for plain UTF-8 text documents."""
 
     name = "text"
-    extensions = (".txt", ".log", ".csv", ".json", ".yaml", ".yml")
+    extensions = (".txt", ".log", ".csv")
 
     def parse(self, path: Path) -> ParsedDocument:
         raw = path.read_text(encoding="utf-8", errors="replace")

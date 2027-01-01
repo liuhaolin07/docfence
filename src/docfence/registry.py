@@ -12,6 +12,7 @@ from docfence.detectors import (
 )
 from docfence.parsers import (
     ArchiveParser,
+    ConfigParser,
     DocumentParser,
     DocxParser,
     EmlParser,
@@ -67,6 +68,7 @@ def default_registry() -> PluginRegistry:
     reg.register_parser(EmlParser())
     reg.register_parser(IcsParser())
     reg.register_parser(ArchiveParser())
+    reg.register_parser(ConfigParser())
     reg.register_parser(TextParser())
     reg.register_detector(UnicodeStealthDetector())
     reg.register_detector(ObfuscatedPayloadDetector())

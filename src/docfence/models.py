@@ -60,6 +60,7 @@ class HiddenReason(str, Enum):
     SVG_HIDDEN_TEXT_OR_META = "svg_hidden_text_or_meta"
     EML_HIDDEN_PART_OR_HEADER = "eml_hidden_part_or_header"
     ICS_HIDDEN_PROPERTY = "ics_hidden_property"
+    CONFIG_HIDDEN_COMMENT = "config_hidden_comment"
     UNICODE_VARIATION_CLUSTER = "unicode_variation_cluster"
     UNICODE_BIDI_OVERRIDE = "unicode_bidi_override"
     UNICODE_TAG_SMUGGLING = "unicode_tag_smuggling"
