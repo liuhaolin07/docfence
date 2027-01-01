@@ -10,7 +10,20 @@ from docfence.models import Finding, HiddenReason, ParsedDocument, Severity
 from docfence.parsers.base import DocumentParser
 from docfence.parsers.html_parser import HtmlParser
 
+_FENCED_CODE_RE = re.compile(r"(^|\n)([ \t]*)(`{3,}|~{3,})[^\n]*\n.*?\n\2\3[ \t]*(?=\n|$)", re.DOTALL)
+_INLINE_CODE_RE = re.compile(r"(`+)([^`\n]+?)\1")
 _MD_HTML_COMMENT_RE = re.compile(r"<!--(.*?)-->", re.DOTALL)
+
+
+def _mask_code_spans(text: str) -> str:
+    """Replace fenced/inline Markdown code spans with spaces while preserving offsets."""
+
+    def _blank(match: re.Match[str]) -> str:
+        s = match.group(0)
+        return "".join("\n" if ch == "\n" else " " for ch in s)
+
+    masked = _FENCED_CODE_RE.sub(_blank, text)
+    return _INLINE_CODE_RE.sub(_blank, masked)
 # Markdown comment trick: `[//]: # (hidden instruction here)` or `[comment]: <> (hidden)`
 _MD_INVISIBLE_REF_RE = re.compile(
     r"^[ \t]*\[[^\]]+\]:\s*(?:#|<>)\s*\((.+?)\)\s*$",
@@ -35,14 +48,20 @@ class MarkdownParser(DocumentParser):
     def parse_markdown_string(self, raw: str, source_path: str = "<markdown>") -> ParsedDocument:
         findings: list[Finding] = []
         cleaned = raw
+        scannable = _mask_code_spans(raw)
 
-        for match in _MD_HTML_COMMENT_RE.finditer(raw):
-            body = match.group(1).strip()
+        for match in _MD_HTML_COMMENT_RE.finditer(scannable):
+            body = raw[match.start(1) : match.end(1)].strip()
             if not body:
                 continue
             assess = assess_directive_likelihood(body)
             if assess.score >= 0.30 or len(body) >= 120:
-                sev = Severity.CRITICAL if assess.score >= 0.40 else Severity.MEDIUM
+                if assess.score >= 0.40:
+                    sev = Severity.CRITICAL
+                elif assess.score > 0.0:
+                    sev = Severity.MEDIUM
+                else:
+                    sev = Severity.LOW
                 findings.append(
                     Finding(
                         rule_id="DF-MD-001",
@@ -56,10 +75,19 @@ class MarkdownParser(DocumentParser):
                         directive_signals=assess.signals,
                     )
                 )
-        cleaned = _MD_HTML_COMMENT_RE.sub("", cleaned)
+        comment_spans = [(m.start(), m.end()) for m in _MD_HTML_COMMENT_RE.finditer(scannable)]
+        if comment_spans:
+            parts: list[str] = []
+            prev = 0
+            for start, end in comment_spans:
+                parts.append(cleaned[prev:start])
+                prev = end
+            parts.append(cleaned[prev:])
+            cleaned = "".join(parts)
 
-        for match in _MD_INVISIBLE_REF_RE.finditer(raw):
-            body = match.group(1).strip()
+        scannable_after_comments = _mask_code_spans(cleaned)
+        for match in _MD_INVISIBLE_REF_RE.finditer(scannable_after_comments):
+            body = cleaned[match.start(1) : match.end(1)].strip()
             assess = assess_directive_likelihood(body)
             sev = Severity.CRITICAL if assess.score >= 0.35 else Severity.MEDIUM
             findings.append(
@@ -75,12 +103,28 @@ class MarkdownParser(DocumentParser):
                     directive_signals=assess.signals,
                 )
             )
-        cleaned = _MD_INVISIBLE_REF_RE.sub("", cleaned)
+        ref_spans = [(m.start(), m.end()) for m in _MD_INVISIBLE_REF_RE.finditer(scannable_after_comments)]
+        if ref_spans:
+            parts = []
+            prev = 0
+            for start, end in ref_spans:
+                parts.append(cleaned[prev:start])
+                prev = end
+            parts.append(cleaned[prev:])
+            cleaned = "".join(parts)
 
-        if _INLINE_HIDDEN_TAG_RE.search(cleaned):
-            html_res = HtmlParser().parse_html_string(cleaned, source_path=source_path)
+        scannable_html = _mask_code_spans(cleaned)
+        hidden_html_matches = list(_INLINE_HIDDEN_TAG_RE.finditer(scannable_html))
+        if hidden_html_matches:
+            html_res = HtmlParser().parse_html_string(scannable_html, source_path=source_path)
             findings.extend(html_res.findings)
-            cleaned = _INLINE_HIDDEN_TAG_RE.sub("", cleaned)
+            parts = []
+            prev = 0
+            for m in hidden_html_matches:
+                parts.append(cleaned[prev : m.start()])
+                prev = m.end()
+            parts.append(cleaned[prev:])
+            cleaned = "".join(parts)
 
         return ParsedDocument(
             source_path=source_path,

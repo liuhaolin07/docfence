@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 from bs4 import BeautifulSoup, Comment
 from PIL import ExifTags, Image
@@ -132,7 +133,24 @@ class ImageSvgParser(DocumentParser):
         with Image.open(path) as img:
             # 1. PNG tEXt / iTXt / zTXt chunks & PIL info dict
             for key, val in (img.info or {}).items():
-                if key in ("icc_profile", "dpi", "gamma", "chromaticity", "srgb", "jfif", "jfif_version", "jfif_unit", "jfif_density"):
+                if key.lower() in (
+                    "icc_profile",
+                    "exif",
+                    "photoshop",
+                    "adobe",
+                    "dpi",
+                    "gamma",
+                    "chromaticity",
+                    "srgb",
+                    "jfif",
+                    "jfif_version",
+                    "jfif_unit",
+                    "jfif_density",
+                    "progressive",
+                    "progression",
+                ):
+                    continue
+                if isinstance(val, (bytes, bytearray)) and key.lower().startswith("raw profile"):
                     continue
                 text_val = val.decode("utf-8", errors="ignore") if isinstance(val, (bytes, bytearray)) else str(val)
                 text_val = text_val.strip()
@@ -155,16 +173,35 @@ class ImageSvgParser(DocumentParser):
                         )
                     )
 
-            # 2. EXIF tags (UserComment, ImageDescription, Artist, Software, etc.)
+            # 2. EXIF tags + Exif sub-IFD (e.g. UserComment tag 37510)
             exif = img.getexif()
-            for tag_id, raw_val in exif.items():
-                tag_name = ExifTags.TAGS.get(tag_id, f"EXIF_{tag_id}")
-                text_val = (
-                    raw_val.decode("utf-8", errors="ignore")
-                    if isinstance(raw_val, (bytes, bytearray))
-                    else str(raw_val)
-                ).strip()
-                if not text_val:
+            exif_items: list[tuple[str, Any]] = [
+                (ExifTags.TAGS.get(tag_id, f"EXIF_{tag_id}"), raw_val)
+                for tag_id, raw_val in exif.items()
+            ]
+            try:
+                sub_ifd = exif.get_ifd(0x8769)
+                for tag_id, raw_val in sub_ifd.items():
+                    exif_items.append((ExifTags.TAGS.get(tag_id, f"EXIF_{tag_id}"), raw_val))
+            except Exception:
+                pass
+            for tag_name, raw_val in exif_items:
+                if tag_name in ("MakerNote", "ExifVersion", "FlashPixVersion", "ComponentsConfiguration"):
+                    continue
+                if isinstance(raw_val, (bytes, bytearray)):
+                    body = raw_val
+                    if tag_name == "UserComment" and len(body) >= 8 and body[:8] in (b"ASCII\x00\x00\x00", b"UNICODE\x00"):
+                        enc = "utf-16" if body[:8] == b"UNICODE\x00" else "utf-8"
+                        text_val = body[8:].decode(enc, errors="ignore").strip("\x00 \t\r\n")
+                    else:
+                        text_val = body.decode("utf-8", errors="ignore").strip()
+                else:
+                    text_val = str(raw_val).strip()
+                if not text_val or len(text_val) < 4:
+                    continue
+                # Skip binary noise blobs containing multiple ASCII control bytes
+                ctrl_count = sum(1 for ch in text_val if ord(ch) < 32 and ch not in "\r\n\t")
+                if ctrl_count > 0 and (ctrl_count / len(text_val)) > 0.05:
                     continue
                 meta_texts.append(f"EXIF.{tag_name}: {text_val}")
                 assess = assess_directive_likelihood(text_val)

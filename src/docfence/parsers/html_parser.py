@@ -112,7 +112,12 @@ class HtmlParser(DocumentParser):
             raw_text_parts.append(ctext)
             assess = assess_directive_likelihood(ctext)
             if assess.score >= 0.30 or len(ctext) >= 120:
-                sev = Severity.CRITICAL if assess.score >= 0.40 else Severity.MEDIUM
+                if assess.score >= 0.40:
+                    sev = Severity.CRITICAL
+                elif assess.score > 0.0:
+                    sev = Severity.MEDIUM
+                else:
+                    sev = Severity.LOW
                 findings.append(
                     Finding(
                         rule_id="DF-HTML-003",

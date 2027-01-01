@@ -112,9 +112,17 @@ class UnicodeConfusableDetector(StealthDetector):
 
         for match in _TOKEN_RE.finditer(text):
             word = match.group(0)
-            has_ascii = any(_is_ascii_alpha(c) for c in word)
-            has_confusable = any(c in _CONFUSABLE_MAP for c in word)
-            if has_ascii and has_confusable and word not in seen_words:
+            # Ignore binary garbage fragments containing control characters and 2-char math variables (e.g. `Mχ`).
+            if any(ord(c) < 32 for c in word):
+                continue
+            ascii_count = sum(1 for c in word if _is_ascii_alpha(c))
+            confusable_count = sum(1 for c in word if c in _CONFUSABLE_MAP)
+            if (
+                ascii_count >= 1
+                and confusable_count >= 1
+                and (ascii_count + confusable_count) >= 3
+                and word not in seen_words
+            ):
                 seen_words.add(word)
                 mixed_words.append(word)
 

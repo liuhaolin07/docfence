@@ -250,6 +250,26 @@ class PdfParser(DocumentParser):
     def parse(self, path: Path) -> ParsedDocument:
         doc = pymupdf.open(str(path))
         try:
+            if doc.is_encrypted or doc.needs_pass:
+                authenticated = False
+                try:
+                    authenticated = bool(doc.authenticate(""))
+                except Exception:
+                    authenticated = False
+                if not authenticated:
+                    return ParsedDocument(
+                        source_path=str(path),
+                        format_name="pdf",
+                        raw_text="",
+                        visible_text="",
+                        findings=[],
+                        benign_notes=[
+                            "Skipped encrypted/password-protected PDF (text layers cannot be inspected without a password)."
+                        ],
+                        page_count=0,
+                        metadata={"encrypted": True},
+                    )
+
             all_raw_chunks: list[str] = []
             all_visible_chunks: list[str] = []
             findings: list[Finding] = []

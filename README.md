@@ -106,7 +106,7 @@ No matches produce an empty SARIF report and a successful exit.
 ### pre-commit
 
 Add this to `.pre-commit-config.yaml` and run `pre-commit install`. The hook scans
-staged documents and blocks findings at or above `high`. Pin `v0.2.0` (or a commit SHA)
+staged documents and blocks findings at or above `high`. Pin `v0.4.0` (or a commit SHA)
 for reproducible installs.
 
 ```yaml
