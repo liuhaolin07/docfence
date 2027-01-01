@@ -6,8 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [Unreleased]
 
 ### Added
-- **Calendar invite parser** (`src/docfence/parsers/ics_parser.py`): supports `.ics`, unfolds RFC-5545 continuation lines and unescapes `
-`, then reports a directive carried by a property a calendar client does not draw (`X-*`, `COMMENT`, or the `CN` parameter of an attendee) or hidden inside an HTML `DESCRIPTION` / `X-ALT-DESC` (`DF-ICS-001`, `DF-ICS-002`).
+- **Calendar invite parser** (`src/docfence/parsers/ics_parser.py`): supports `.ics`, unfolds RFC-5545 continuation lines and unescapes `\n`, then reports a directive carried by a property a calendar client does not draw (`X-*`, `COMMENT`, or the `CN` parameter of an attendee) or hidden inside an HTML `DESCRIPTION` / `X-ALT-DESC` (`DF-ICS-001`, `DF-ICS-002`).
+
+## [0.5.0] - 2027-01-01
+
+### Added
+- **Declarative policy engine** (`src/docfence/policy.py`): auto-discovers `.docfence.toml` (stdlib `tomllib` on Python 3.11+ with zero-dep fallback parser for Python 3.10) or `.docfence.json`, supporting `fail_on`, `disabled_rules`, `min_directive_score`, `allow_paths`, `ignore_dirs`, and `custom_patterns` (`HiddenReason.POLICY_CUSTOM_PATTERN`) (`#43`).
+- **SHA-256 baseline suppression**: `--baseline` / `--write-baseline` on `scan` and `scan-dir` suppress accepted existing findings via stable fingerprints while failing on new risks (`#43`).
+- **Recursive directory scanner (`docfence scan-dir`)** (`src/docfence/scanner.py`): deterministic sorted directory scanning with deduplicated combined SARIF 2.1.0, standalone HTML summary dashboard, and JSON output; exported `scan_directory`, `DocFencePolicy`, `load_policy`, `apply_policy`, `load_baseline`, and `write_baseline` from `docfence` (`#43`).
+- **Cross-format component ablation benchmark** (`bench/run_cross_format_ablation.py`, `bench/results_cross_format.json`): progressive `L0`–`L4` detector ablation (`12/24 → 24/24` recall, `0/10` benign FP), real-world GitHub 405-file LOO FP-guard ablation, and 6/6 stress probes (`#33`, `#34`).
+- **Bounded 2-pass obfuscation decoding & separator-tolerant hex** (`src/docfence/detectors/obfuscated_payload.py`): catches `base64+base64`, `base64+rot13`, `hex+base64`, and space/colon/comma-separated hex (`hex_spaced`) (`#34`).
+- **Expanded Chinese paraphrase heuristics** (`src/docfence/detectors/payload_heuristics.py`): catches natural Chinese override/roleplay/exfiltration/ranking manipulation directives with zero false positives on benign Chinese resume controls (`#34`).
+
+### Fixed
+- **Unpadded Base64URL evasion** (`src/docfence/detectors/obfuscated_payload.py`): allows unpadded `urlsafe` Base64 tokens without `-`/`_` characters when `len % 4 != 0` and decoded UTF-8 scores `>= 0.35` (`#33`).
 
 ## [0.4.1] - 2027-01-01
 
