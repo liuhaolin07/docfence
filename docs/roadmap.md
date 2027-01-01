@@ -1,20 +1,24 @@
-# DocFence Roadmap & `good first issue` Backlog
+# DocFence Roadmap & Contributor Backlog
 
 DocFence follows a plug-and-play architecture where each document format parser, stealth detector, and benign regression fixture lives in an isolated module.
 
-## Milestones
+> **Have feedback on `v0.7.0 → v1.0.0` priorities?** Share your thoughts in our pinned RFC **[#56 — Roadmap & Design Feedback](https://github.com/liuhaolin07/docfence/issues/56)** or [GitHub Discussions](https://github.com/liuhaolin07/docfence/discussions)!
 
-- **v0.1.0 (Shipped — 2026-12-30)** — Core engine, PDF Differential Rendering Visibility Proof + OCR benign guard + layout-artifact severity calibration, HTML/DOM/ARIA, DOCX, Markdown, SVG/PNG/JPEG/WebP metadata, RFC-5322 `.eml` multipart divergence, Unicode Tag / GlassWorm / Bidi detectors, X-Ray PNG & HTML reports, SARIF 2.1.0, CLI & Python SDK.
-- **v0.2.0 (Shipped to PyPI — 2026-12-31)** — Authorized defensive canary embed/verify tool (33 vectors across 10 format keys), reproducible 100-paper / 2,574-page arXiv ablation benchmark, plugin registry contract tests, composite GitHub Action & `.pre-commit-hooks.yaml` (`#19`, thanks `@SuNeK9`), Windows+Linux demo CI, and PyPI OIDC Trusted Publishing workflow.
-- **v0.3.0 (Shipped to PyPI — 2027-01-01)** — Zero-dependency `.xlsx` (`#22`) & `.pptx` (`#23`) stealth parsers, cross-format Base64/Hex/URL/ROT13 obfuscated directive detector (`#24`), expanded HTML/CSS stealth heuristics (`#25`), and Unicode homoglyph / mixed-script confusable detector (`#26`).
-- **v0.4.0 (Prepared — 2027-01-01)** — Zero-dependency stdio MCP server (`docfence mcp`, `#28`) and safe recursive archive scanner (`.zip`/`.tar*`, `#29`).
-- **v0.5.0 (Target: Q1 2027)** — Remaining community parsers (`.odt`/`.ods`, `.epub`, `.tex`, `.rtf`), optional LangChain/LlamaIndex safe loaders, Chinese prompt-injection heuristics & `README_ZH.md`.
+## Shipped Milestones
 
-## Open `good first issue` Tasks
+- **v0.1.0 (2026-12-30)** — Core engine, PDF Differential Rendering Visibility Proof + OCR benign guard + layout-artifact severity calibration, HTML/DOM/ARIA, DOCX, Markdown, SVG/PNG/JPEG/WebP metadata, RFC-5322 `.eml` multipart divergence, Unicode Tag / GlassWorm / Bidi detectors, X-Ray PNG & HTML reports, SARIF 2.1.0, CLI & Python SDK.
+- **v0.2.0 (2026-12-31, PyPI)** — Authorized defensive canary embed/verify tool (33 vectors across 10 format keys), reproducible 100-paper / 2,574-page arXiv ablation benchmark, plugin registry contract tests, composite GitHub Action & `.pre-commit-hooks.yaml` (`#19`, thanks `@SuNeK9`), Windows+Linux demo CI, and PyPI OIDC Trusted Publishing.
+- **v0.3.0 (2027-01-01, PyPI)** — Zero-dependency `.xlsx` (`#22`) & `.pptx` (`#23`) stealth parsers, cross-format Base64/Hex/URL/ROT13 obfuscated directive detector (`#24`), expanded HTML/CSS stealth heuristics (`#25`), and Unicode homoglyph / mixed-script confusable detector (`#26`).
+- **v0.4.0 – v0.4.1 (2027-01-01, PyPI)** — Zero-dependency stdio MCP server (`docfence mcp`, `#28`), safe recursive archive scanner (`.zip`/`.tar*`, `#29`), and real-world GitHub repo accuracy fixes (Markdown code-span masking, non-directive comment calibration, encrypted PDF skip, JPEG sub-IFD `UserComment`, math confusable guard, `#31`).
+- **v0.5.0 (2027-01-01, PyPI)** — Declarative `.docfence.toml`/`.json` policy engine, SHA-256 baseline suppression, recursive `docfence scan-dir` (`#43`), cross-format ablation benchmark (`#33`), bounded 2-pass obfuscation decoding, and expanded Chinese paraphrase heuristics (`#34`).
+- **v0.6.0 (2027-01-01, PyPI)** — Calendar invite (`.ics`) stealth parser (`#44`, thanks `@SaltGardenia`), CI & editor setup cookbook (`#45`, thanks `@hamim7xa-eng`), expanded **28-vector / 12-control ablation with LOO & 6/6 policy/baseline/`scan-dir` checks**, single-pass RFC-5545 unescaping, anchored `allow_paths` matching, structural alert preservation (`DF-ARCH-001`, `DF-UNI-003`), and `.pre-commit-hooks.yaml` format expansion (`#47`).
 
-Browse the live backlog on [GitHub Issues](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) (`#5`, `#7`–`#10`, `#15`, `#16`):
+## Planned Focus (`v0.7.0 → v1.0.0`)
 
-- **Parsers**: `.odt`/`.ods` (`#7`), `.epub` (`#8`), `.tex` (`#9`), `.rtf` (`#10`)
-- **Docs & Heuristics**: Chinese prompt-injection heuristics + `README_ZH.md` (`#16`)
-- **Integrations**: LangChain/LlamaIndex loaders (`#15`)
-- **Corpus**: complex multi-column & dark-theme zero-FP regression fixtures (`#5`)
+- **Open Feedback Thread**: [#56](https://github.com/liuhaolin07/docfence/issues/56) (`question`, `help wanted`)
+- **Parsers**: `.odt`/`.ods` (`#7`), `.epub` (`#8`), `.tex` (`#9`), `.rtf` (`#10`), `.ipynb` (`#35`), YAML/TOML/JSON (`#36`), CSV/TSV formulas (`#48`), embedded Office media (`#50`)
+- **Detectors & Calibration**: Chinese heuristics + `README_ZH.md` (`#16`), JA/KO heuristics (`#40`), Morse/Leetspeak (`#41`), Unicode NFKC & CSS `content:` (`#49`), arXiv off-page dedup & low-opacity math calibration (`#51`)
+- **CLI, Canary & Integrations**: LangChain/LlamaIndex loaders (`#15`), FastAPI HTTP wrapper (`#38`), `docfence init` (`#52`), canary `.xlsx`/`.pptx`/`.ics`/`.zip` (`#53`), MCP `docfence_scan_dir` (`#54`), GitHub PR/Issue comment recipe (`#55`)
+- **Corpus & Eval**: complex multi-column & dark-theme fixtures (`#5`), enterprise Office dark-theme regression fixtures (`#42`)
+
+Browse all open [`good first issue`](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and [`help wanted`](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) tasks on GitHub!
