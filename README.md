@@ -120,6 +120,10 @@ repos:
       - id: docfence
 ```
 
+For step-by-step setup — GitHub Code Scanning alerts, the VS Code SARIF
+Viewer, pre-commit threshold tuning, and `.docfence.toml` policy — see
+the [CI and editor guide](docs/ci-and-editor-guide.md).
+
 ### Python SDK
 
 ```python
