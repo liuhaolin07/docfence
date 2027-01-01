@@ -3,6 +3,12 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.4.0] - 2027-01-01
+
+### Added
+- **Zero-dependency stdio MCP server** (`src/docfence/mcp_server.py`, `docfence mcp [--allow-root <dir>]`): exposes `docfence_scan_file`, `docfence_scan_text`, and `docfence_sanitize` over JSON-RPC 2.0 (`protocolVersion: 2024-11-05`) with optional `--allow-root` directory sandboxing (`#28`, closes `#4`).
+- **Safe recursive archive scanner** (`src/docfence/parsers/archive_parser.py`): supports `.zip`, `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, and `.tar.xz` via flat temp writes (no raw path extraction), zip-slip/absolute-path/symlink/hardlink blocking (`DF-ARCH-001`), bounded reads defending against forged size headers, entry caps, and max nesting depth (`<= 2`) (`#29`, closes `#11`).
+
 ## [0.3.0] - 2027-01-01
 
 ### Added

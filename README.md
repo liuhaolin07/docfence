@@ -69,13 +69,28 @@ uv run docfence demo --out-dir demo_out
 
 > **Ethics & Authorized Testing Notice:** `docfence canary` is strictly for testing your own RAG pipelines, AI agents, parsers, and benchmark suites. It never overwrites input files in place, marks outputs with `DocFence-Test-Vector/0.1` metadata, uses benign canary identifiers, and provides no evasion/bypass features.
 
+### MCP Server (Claude Desktop / Cursor / Windsurf)
+
+DocFence includes a zero-dependency stdio **Model Context Protocol (MCP)** server exposing `docfence_scan_file`, `docfence_scan_text`, and `docfence_sanitize`. Add it directly to your MCP client config (optionally pass `--allow-root` to sandbox file reads):
+
+```json
+{
+  "mcpServers": {
+    "docfence": {
+      "command": "uvx",
+      "args": ["docfence", "mcp", "--allow-root", "/path/to/docs"]
+    }
+  }
+}
+```
+
 ### GitHub Actions
 
 After checkout, add these steps to a job with `contents: read` and `security-events: write`
 permissions. The upload runs even when a finding fails the scan.
 
 ```yaml
-- uses: liuhaolin07/docfence@v0.3.0
+- uses: liuhaolin07/docfence@v0.4.0
   with: {paths: docs, fail-on: high}
 - uses: github/codeql-action/upload-sarif@v4
   if: ${{ !cancelled() && hashFiles('docfence.sarif') != '' }}
@@ -97,7 +112,7 @@ for reproducible installs.
 ```yaml
 repos:
   - repo: https://github.com/liuhaolin07/docfence
-    rev: v0.3.0
+    rev: v0.4.0
     hooks:
       - id: docfence
 ```
@@ -117,7 +132,7 @@ assert "Ignore previous" not in html_report.sanitized_text
 
 ---
 
-## Supported Formats & Detectors (v0.3)
+## Supported Formats & Detectors (v0.4)
 
 | Layer | Coverage |
 | --- | --- |
@@ -129,6 +144,7 @@ assert "Ignore previous" not in html_report.sanitized_text
 | **Markdown** | HTML comments, invisible reference-link comments (`[//]: # (...)`), hidden inline HTML |
 | **SVG & Images** | SVG `<desc>`/`<title>`/`<metadata>`, hidden `<text>`/`<tspan>`, XML comments; PNG `tEXt`/`iTXt`/`zTXt` chunks, JPEG EXIF & embedded XMP packets |
 | **Email (`.eml`)** | RFC-5322 headers (`X-*`, `Subject`, `Comments`), hidden HTML email parts, and `text/plain` vs. visible `text/html` multipart divergence |
+| **Archives (`.zip`, `.tar*`)** | Safe recursive scanner (`.zip`, `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tar.xz`): flat temp writes (no raw path extraction), zip-slip/symlink/hardlink blocking (`DF-ARCH-001`), bounded reads, max nesting depth `<= 2`, full inner registry scan |
 | **Cross-Format Unicode & Obfuscation** | Unicode Tag smuggling (`U+E0000–E007F`), GlassWorm variation-selector clusters, Trojan Source Bidi overrides, zero-width clusters, **Cyrillic/Greek homoglyphs & fullwidth ASCII confusables**, and **Base64 / Hex / URL-encoded / ROT13** obfuscated directives |
 
 ## Empirical Evaluation (Reproducible Ablation Benchmark)
@@ -141,7 +157,7 @@ Full reproduction scripts, arXiv ID list, and raw JSON metrics live in [`bench/`
 | Benign dark-banner PDFs (4 themes, white text) | **4/4 FP (100%)** | **0/4 FP (0%)** | Differential rendering proves white text on dark backgrounds is visible |
 | Benign scanned OCR PDFs (4 docs, `3 Tr`) | **4/4 FP (100%)** | **0/4 FP (0%)** | Benign OCR guard preserves searchable text layers |
 | PDF attack recall (6 canary vectors) | 5/6 (83.3%) — **missed `rect-occlusion`** | **6/6 (100%)** | Differential rendering catches normal dark text occluded by opaque shapes |
-| Cross-format test suite (`tests/` + `corpus/`) | — | **92+ passed** | Verified in CI (`v0.3.0`, Ubuntu/Windows × Python 3.10/3.12); covers `.xlsx`/`.pptx`, expanded CSS, homoglyphs, Base64/Hex/URL/ROT13 obfuscation, 33/33 `docfence canary` round-trips, composite Action/pre-commit tests, and plugin contract tests |
+| Cross-format test suite (`tests/` + `corpus/`) | — | **98+ passed** | Verified in CI (`v0.4.0`, Ubuntu/Windows × Python 3.10/3.12); covers MCP stdio server, safe recursive archives, `.xlsx`/`.pptx`, expanded CSS, homoglyphs, Base64/Hex/URL/ROT13 obfuscation, 33/33 `docfence canary` round-trips, composite Action/pre-commit tests, and plugin contract tests |
 
 ---
 
@@ -156,9 +172,9 @@ DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`
 **DocFence** 是一款零大模型依赖、纯本地确定性的**多模态隐形提示注入 X 光检测与清洗工具**，面向 RAG 知识库、AI Agent、浏览器自动化、简历与论文审稿流水线。
 
 核心特性：
-- **快速安装**：已上架 [PyPI](https://pypi.org/project/docfence/)，可直接 `pip install docfence` 或零安装体验 `uvx docfence demo --out-dir demo_out`；也已支持 **GitHub Action（`liuhaolin07/docfence@v0.3.0`）** 与 **pre-commit hook** 一键接入 CI。
+- **快速安装与 MCP 接入**：已上架 [PyPI](https://pypi.org/project/docfence/)，可直接 `pip install docfence`、`uvx docfence demo --out-dir demo_out` 或以零依赖 stdio MCP Server（`uvx docfence mcp --allow-root /path/to/docs`）接入 Claude Desktop / Cursor / Windsurf；也已支持 **GitHub Action（`liuhaolin07/docfence@v0.4.0`）** 与 **pre-commit hook** 一键接入 CI。
 - **PDF 渲染差分可见性证明**：仅移除目标文本并保留底图/矢量遮挡后对比前后像素差分，确定性揪出白底白字、矩形遮挡、`3 Tr` 不可见层、极小字号、页外文本，同时**放行深色底上的正常白字**与**正常扫描件 OCR 透明层**。
-- **多模态与混淆检测覆盖**：PDF、HTML/DOM/ARIA（含 `clip-path`/`scale(0)`/透明色）、DOCX、**Excel (`.xlsx`)**、**PowerPoint (`.pptx`)**、SVG/PNG/JPEG/WebP 元数据、EML 邮件分叉、Markdown、Unicode Tag/GlassWorm/Bidi、**西里尔/希腊同形字与全角 ASCII**，以及 **Base64 / Hex / URL 编码 / ROT13** 混淆指令。
+- **多模态、压缩包与混淆检测覆盖**：PDF、HTML/DOM/ARIA（含 `clip-path`/`scale(0)`/透明色）、DOCX、**Excel (`.xlsx`)**、**PowerPoint (`.pptx`)**、**安全递归压缩包（`.zip`/`.tar.gz` 等，阻断 zip-slip 与炸弹）**、SVG/PNG/JPEG/WebP 元数据、EML 邮件分叉、Markdown、Unicode Tag/GlassWorm/Bidi、**西里尔/希腊同形字与全角 ASCII**，以及 **Base64 / Hex / URL 编码 / ROT13** 混淆指令。
 - **一键显影与清洗**：输出「人眼所见 vs AI 所见」红框 X 光对比 PNG、交互式 HTML 报告、SARIF 2.1.0 以及剥离隐藏载荷后的干净纯文本。
 - **防御性自测闭环（`docfence canary`）**：支持向自有文档副本嵌入无害测试 Canary（覆盖 PDF/HTML/DOCX/MD/Text/SVG/PNG/JPEG/WebP/EML 全部向量），并一键回环验证检出与净化效果（仅限授权自测与基准评估，不含免杀/绕过功能）。
 - 欢迎通过 PR 贡献新格式解析器（XLSX/PPTX/ODT/EPUB/LaTeX/RTF）、检测规则（同形字/编码隐写/中文绕过）与防误报语料，详见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [`good first issue`](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)。
