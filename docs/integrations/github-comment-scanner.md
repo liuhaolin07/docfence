@@ -37,7 +37,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install docfence
-        run: pip install docfence
+        run: pip install "docfence>=0.6.0"
 
       - name: Extract the comment body
         # Read the body from the event payload file instead of interpolating
@@ -53,7 +53,7 @@ jobs:
       - name: Scan the comment
         id: scan
         continue-on-error: true
-        run: docfence scan comment.md --fail-on high --format json > report.json
+        run: docfence scan comment.md --fail-on high --json > report.json
 
       - name: Warn on the thread when findings are high severity
         if: steps.scan.outcome == 'failure'
