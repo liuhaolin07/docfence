@@ -43,6 +43,86 @@ class DocFencePolicy:
     custom_patterns: list[CustomPatternRule] = field(default_factory=list)
 
 
+def _strip_toml_comment(raw: str) -> str:
+    """Strip a trailing `# comment` outside quotes."""
+    in_single = False
+    in_double = False
+    escaped = False
+    for idx, ch in enumerate(raw):
+        if escaped:
+            escaped = False
+            continue
+        if in_double and ch == "\\":
+            escaped = True
+            continue
+        if ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == "#" and not in_single and not in_double:
+            return raw[:idx].strip()
+    return raw.strip()
+
+
+def _split_top_level_commas(raw: str) -> list[str]:
+    parts: list[str] = []
+    start = 0
+    in_single = False
+    in_double = False
+    escaped = False
+    depth = 0
+    for idx, ch in enumerate(raw):
+        if escaped:
+            escaped = False
+            continue
+        if in_double and ch == "\\":
+            escaped = True
+            continue
+        if ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "'" and not in_double:
+            in_single = not in_single
+        elif not in_single and not in_double:
+            if ch in "{[":
+                depth += 1
+            elif ch in "}]" and depth > 0:
+                depth -= 1
+            elif ch == "," and depth == 0:
+                part = raw[start:idx].strip()
+                if part:
+                    parts.append(part)
+                start = idx + 1
+    tail = raw[start:].strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def _parse_toml_value(val_raw: str) -> Any:
+    val_raw = _strip_toml_comment(val_raw)
+    if val_raw.startswith("{") and val_raw.endswith("}"):
+        table: dict[str, Any] = {}
+        inner = val_raw[1:-1].strip()
+        for item in _split_top_level_commas(inner):
+            if "=" in item:
+                k, v = item.split("=", 1)
+                table[k.strip().strip('"').strip("'")] = _parse_toml_value(v.strip())
+        return table
+    if val_raw.startswith("[") and val_raw.endswith("]"):
+        inner = val_raw[1:-1].strip()
+        return [_parse_toml_value(p) for p in _split_top_level_commas(inner)] if inner else []
+    if (val_raw.startswith('"') and val_raw.endswith('"')) or (
+        val_raw.startswith("'") and val_raw.endswith("'")
+    ):
+        return val_raw[1:-1]
+    if val_raw.lower() in ("true", "false"):
+        return val_raw.lower() == "true"
+    try:
+        return float(val_raw) if "." in val_raw else int(val_raw)
+    except ValueError:
+        return val_raw
+
+
 def _parse_simple_toml(text: str) -> dict[str, Any]:
     """Minimal zero-dependency fallback TOML parser for Python 3.10 policy files."""
     data: dict[str, Any] = {}
@@ -71,28 +151,7 @@ def _parse_simple_toml(text: str) -> dict[str, Any]:
         if "=" not in line:
             continue
         key, val_raw = line.split("=", 1)
-        key = key.strip()
-        val_raw = val_raw.strip()
-        # Strip trailing comment outside quotes
-        if val_raw and val_raw[0] not in ('"', "'", "[") and "#" in val_raw:
-            val_raw = val_raw.split("#", 1)[0].strip()
-
-        val: Any
-        if val_raw.startswith("[") and val_raw.endswith("]"):
-            inner = val_raw[1:-1].strip()
-            val = [p.strip().strip('"').strip("'") for p in inner.split(",") if p.strip()] if inner else []
-        elif (val_raw.startswith('"') and val_raw.endswith('"')) or (
-            val_raw.startswith("'") and val_raw.endswith("'")
-        ):
-            val = val_raw[1:-1]
-        elif val_raw.lower() in ("true", "false"):
-            val = val_raw.lower() == "true"
-        else:
-            try:
-                val = float(val_raw) if "." in val_raw else int(val_raw)
-            except ValueError:
-                val = val_raw
-        current_table[key] = val
+        current_table[key.strip()] = _parse_toml_value(val_raw.strip())
 
     return data
 
