@@ -3,6 +3,12 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+- **Calendar invite parser** (`src/docfence/parsers/ics_parser.py`): supports `.ics`, unfolds RFC-5545 continuation lines and unescapes `
+`, then reports a directive carried by a property a calendar client does not draw (`X-*`, `COMMENT`, or the `CN` parameter of an attendee) or hidden inside an HTML `DESCRIPTION` / `X-ALT-DESC` (`DF-ICS-001`, `DF-ICS-002`).
+
 ## [0.4.1] - 2027-01-01
 
 ### Fixed
