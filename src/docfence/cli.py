@@ -20,6 +20,7 @@ from docfence.policy import (
     load_policy,
     write_baseline,
 )
+from docfence.rules import explain_rule, list_rules
 from docfence.scanner import dump_directory_sarif, render_directory_html, scan_directory
 from docfence.xray.renderer import render_html_report, render_pdf_xray
 
@@ -271,6 +272,12 @@ def build_parser() -> argparse.ArgumentParser:
     init_cmd.add_argument("--format", dest="policy_format", choices=["toml", "json"], default="toml", help="Policy file format")
     init_cmd.add_argument("--with-baseline", action="store_true", help="Also scan the directory and write .docfence-baseline.json")
     init_cmd.add_argument("--force", action="store_true", help="Overwrite an existing policy file")
+
+    explain_cmd = sub.add_parser("explain", help="Explain a DocFence rule ID, rationale, and remediation")
+    explain_cmd.add_argument("rule_id", nargs="?", default=None, help="Rule ID to inspect (e.g. DF-PDF-001)")
+    explain_cmd.add_argument("--list", dest="list_rules", action="store_true", help="List all built-in rule IDs")
+    explain_cmd.add_argument("--json", dest="as_json", action="store_true", help="Output machine-readable JSON")
+
     mcp_cmd = sub.add_parser("mcp", help="Run DocFence as a stdio MCP server (JSON-RPC 2.0)")
     mcp_cmd.add_argument(
         "--allow-root",
@@ -486,6 +493,31 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "init":
         return _run_init(args)
+    if args.command == "explain":
+        if args.list_rules:
+            rules = list_rules()
+            if args.as_json:
+                print(json.dumps({"rules": [r.to_dict() for r in rules]}, indent=2, ensure_ascii=False))
+            else:
+                for info in rules:
+                    print(f"{info.rule_id:<12} [{info.severity_hint:<13}] {info.title}")
+            return 0
+        if not args.rule_id:
+            print("Provide a RULE_ID (e.g. `docfence explain DF-PDF-001`) or pass `--list`.", file=sys.stderr)
+            return 2
+        info = explain_rule(args.rule_id)
+        if info is None:
+            print(f"Unknown DocFence rule ID: {args.rule_id} (run `docfence explain --list`).", file=sys.stderr)
+            return 2
+        if args.as_json:
+            print(json.dumps(info.to_dict(), indent=2, ensure_ascii=False))
+        else:
+            print(f"{info.rule_id} — {info.title}")
+            print(f"  Category        : {info.category} (typical severity: {info.severity_hint})")
+            print(f"  Why it matters  : {info.why}")
+            print(f"  Remediation     : {info.remediation}")
+            print(f"  False positives : {info.false_positive_guidance}")
+        return 0
     if args.command == "mcp":
         return serve_stdio(allow_root=args.allow_root)
     if args.command == "ui":
