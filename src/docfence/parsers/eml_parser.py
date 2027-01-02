@@ -140,6 +140,7 @@ class EmlParser(DocumentParser):
                 total_box = [total_attachment_bytes]
                 self._scan_attachment(
                     att_bytes=att_bytes,
+                    ctype=ctype,
                     safe_ext=safe_ext,
                     idx=idx,
                     filename=filename or f"part_{idx}{safe_ext}",
@@ -226,6 +227,7 @@ class EmlParser(DocumentParser):
         self,
         *,
         att_bytes: bytes,
+        ctype: str,
         safe_ext: str,
         idx: int,
         filename: str,
@@ -237,7 +239,11 @@ class EmlParser(DocumentParser):
         total_bytes_box: list[int],
     ) -> None:
         from docfence.engine import scan_file, scan_parsed
+        from docfence.parsers.mbox_parser import MboxParser
         from docfence.registry import default_registry
+
+        is_nested_email = safe_ext == ".eml" or ctype == "message/rfc822"
+        is_nested_mbox = safe_ext == ".mbox"
 
         if idx >= MAX_ATTACHMENTS:
             benign_notes.append(f"Skipped attachment #{idx} exceeding max count ({MAX_ATTACHMENTS}).")
@@ -253,7 +259,7 @@ class EmlParser(DocumentParser):
             skipped_items.append({"reason": "size_limit", "target": filename})
             return
 
-        if safe_ext == ".eml" and self._depth >= MAX_ATTACHMENT_DEPTH:
+        if (is_nested_email or is_nested_mbox) and self._depth >= MAX_ATTACHMENT_DEPTH:
             benign_notes.append(
                 f"Skipped nested email attachment #{idx} exceeding max depth ({MAX_ATTACHMENT_DEPTH})."
             )
@@ -267,16 +273,20 @@ class EmlParser(DocumentParser):
 
         tmp_path: Path | None = None
         try:
+            tmp_suffix = ".eml" if is_nested_email else safe_ext
             with tempfile.NamedTemporaryFile(
-                delete=False, suffix=safe_ext, prefix="docfence-att-"
+                delete=False, suffix=tmp_suffix, prefix="docfence-att-"
             ) as handle:
                 handle.write(att_bytes)
                 tmp_path = Path(handle.name)
 
             reg = default_registry()
-            if safe_ext == ".eml":
+            if is_nested_email:
                 nested_parsed = EmlParser(depth=self._depth + 1).parse(tmp_path)
                 report = scan_parsed(nested_parsed, registry=reg, parser_name="eml")
+            elif is_nested_mbox:
+                nested_parsed = MboxParser(depth=self._depth + 1).parse(tmp_path)
+                report = scan_parsed(nested_parsed, registry=reg, parser_name="mbox")
             else:
                 report = scan_file(tmp_path, registry=reg)
 
