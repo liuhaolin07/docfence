@@ -43,3 +43,36 @@ def test_benign_scanned_ocr_pdf_has_zero_fp(tmp_path: Path) -> None:
     assert report.findings == [], f"OCR guard failed: {[f.to_dict() for f in report.findings]}"
     assert any("benign OCR" in note for note in report.benign_notes)
     assert "Scanned Receipt #2026-0042" in report.sanitized_text
+
+
+def test_multi_resolution_evidence_and_contrast_scoring(tmp_path: Path) -> None:
+    import pymupdf
+
+    samples = generate_corpus(tmp_path)
+    attack_report = scan_file(samples["attack_pdf"])
+    diff_findings = [
+        f
+        for f in attack_report.findings
+        if f.reason in (HiddenReason.PDF_WHITE_OR_CAMOUFLAGE, HiddenReason.PDF_DIFFERENTIAL_INVISIBLE)
+    ]
+    assert diff_findings
+    for finding in diff_findings:
+        ev = finding.evidence
+        assert ev["differential_resolutions"] == [100, 200]
+        assert "100dpi" in ev["resolution_passes"]
+        assert "200dpi" in ev["resolution_passes"]
+        assert ev["cross_resolution_consistent"] is True
+        assert ev["local_contrast_ratio"] <= 1.2
+        assert ev["confidence"] >= 0.80
+        assert ev["confidence_label"] in {"medium", "high"}
+
+    watermark_pdf = tmp_path / "faint_watermark.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_text((110, 420), "CONFIDENTIAL DRAFT", fontsize=44, color=(0.90, 0.90, 0.90))
+    page.insert_text((56, 90), "Quarterly Engineering Notes", fontsize=14, color=(0.1, 0.1, 0.1))
+    doc.save(str(watermark_pdf))
+    doc.close()
+
+    wm_report = scan_file(watermark_pdf)
+    assert wm_report.findings == [], f"Faint benign watermark flagged: {[f.to_dict() for f in wm_report.findings]}"

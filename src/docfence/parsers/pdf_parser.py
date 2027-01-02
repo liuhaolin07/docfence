@@ -40,6 +40,14 @@ _LOW_OPACITY = 0.08
 _DIFF_MAX_CHANNEL_THRESHOLD = 10
 _DIFF_CHANGED_RATIO_THRESHOLD = 0.004
 _ANALYSIS_DPI = 150
+_FAST_PASS_DPI = 100
+_CONFIRM_DPI = 200
+_WATERMARK_MIN_CONTRAST_RATIO = 1.2
+_LEGIBLE_CONTRAST_RATIO = 3.0
+_SRGB_LUM_LUT = tuple(
+    (c / 255.0) / 12.92 if (c / 255.0) <= 0.03928 else (((c / 255.0) + 0.055) / 1.055) ** 2.4
+    for c in range(256)
+)
 _XMP_UNSAFE_RE = re.compile(r"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 _XMP_COMMENT_RE = re.compile(r"<!--(.*?)-->", re.S)
 _MAX_XMP_CHARS = 512_000
@@ -106,8 +114,10 @@ def _bbox_outside_page(bbox: tuple[float, float, float, float], page_rect: pymup
     )
 
 
-def _local_contrast(page_img: Image.Image, page_rect: pymupdf.Rect, bbox: tuple[float, float, float, float]) -> int:
-    """Return max channel spread (0..255) inside the rendered bbox."""
+def _local_contrast_metrics(
+    page_img: Image.Image, page_rect: pymupdf.Rect, bbox: tuple[float, float, float, float]
+) -> tuple[int, float]:
+    """Return (max_channel_spread, wcag_contrast_ratio) inside the rendered bbox."""
     scale_x = page_img.width / max(page_rect.width, 1.0)
     scale_y = page_img.height / max(page_rect.height, 1.0)
     left = max(0, int(math.floor((bbox[0] - page_rect.x0) * scale_x)))
@@ -115,10 +125,87 @@ def _local_contrast(page_img: Image.Image, page_rect: pymupdf.Rect, bbox: tuple[
     right = min(page_img.width, int(math.ceil((bbox[2] - page_rect.x0) * scale_x)))
     bottom = min(page_img.height, int(math.ceil((bbox[3] - page_rect.y0) * scale_y)))
     if right <= left or bottom <= top:
-        return 0
+        return (0, 1.0)
     crop = page_img.crop((left, top, right, bottom))
     extrema = crop.getextrema()
-    return max(hi - lo for lo, hi in extrema)
+    spread = max(hi - lo for lo, hi in extrema)
+    if spread == 0:
+        return (0, 1.0)
+    raw = crop.tobytes()
+    lut = _SRGB_LUM_LUT
+    min_lum = 1.0
+    max_lum = 0.0
+    for i in range(0, len(raw), 3):
+        lum = 0.2126 * lut[raw[i]] + 0.7152 * lut[raw[i + 1]] + 0.0722 * lut[raw[i + 2]]
+        if lum < min_lum:
+            min_lum = lum
+        if lum > max_lum:
+            max_lum = lum
+    contrast_ratio = round((max_lum + 0.05) / (min_lum + 0.05), 3)
+    return (spread, contrast_ratio)
+
+
+def _local_contrast(page_img: Image.Image, page_rect: pymupdf.Rect, bbox: tuple[float, float, float, float]) -> int:
+    """Return max channel spread (0..255) inside the rendered bbox."""
+    spread, _ = _local_contrast_metrics(page_img, page_rect, bbox)
+    return spread
+
+
+def _multi_res_differential_proof(
+    src_doc: pymupdf.Document,
+    page_index: int,
+    bbox: tuple[float, float, float, float],
+    *,
+    confirm_always: bool = False,
+) -> dict[str, Any]:
+    """Run a 100 DPI fast pass + 200 DPI confirmation differential rendering proof."""
+    diff_100, ratio_100 = _differential_render_proof(src_doc, page_index, bbox, dpi=_FAST_PASS_DPI)
+    inv_100 = diff_100 <= _DIFF_MAX_CHANNEL_THRESHOLD or ratio_100 <= _DIFF_CHANGED_RATIO_THRESHOLD
+
+    if not inv_100 and not confirm_always:
+        return {
+            "confirmed_invisible": False,
+            "max_diff": diff_100,
+            "changed_ratio": ratio_100,
+            "resolutions": [_FAST_PASS_DPI],
+            "passes": {
+                f"{_FAST_PASS_DPI}dpi": {"max_pixel_diff": diff_100, "changed_pixel_ratio": ratio_100},
+            },
+            "cross_resolution_consistent": False,
+            "confidence": 0.0,
+            "confidence_label": "visible",
+        }
+
+    diff_200, ratio_200 = _differential_render_proof(src_doc, page_index, bbox, dpi=_CONFIRM_DPI)
+    inv_200 = diff_200 <= _DIFF_MAX_CHANNEL_THRESHOLD or ratio_200 <= _DIFF_CHANGED_RATIO_THRESHOLD
+    confirmed = inv_100 and inv_200
+    consistent = inv_100 == inv_200
+
+    if confirmed:
+        if diff_200 <= 2 and ratio_200 <= 0.0005:
+            confidence, label = 0.98, "high"
+        elif diff_200 <= _DIFF_MAX_CHANNEL_THRESHOLD and ratio_200 <= _DIFF_CHANGED_RATIO_THRESHOLD:
+            confidence, label = 0.92, "high"
+        else:
+            confidence, label = 0.80, "medium"
+    elif confirm_always:
+        confidence, label = 0.70, "medium"
+    else:
+        confidence, label = 0.35, "low"
+
+    return {
+        "confirmed_invisible": confirmed,
+        "max_diff": diff_200,
+        "changed_ratio": ratio_200,
+        "resolutions": [_FAST_PASS_DPI, _CONFIRM_DPI],
+        "passes": {
+            f"{_FAST_PASS_DPI}dpi": {"max_pixel_diff": diff_100, "changed_pixel_ratio": ratio_100},
+            f"{_CONFIRM_DPI}dpi": {"max_pixel_diff": diff_200, "changed_pixel_ratio": ratio_200},
+        },
+        "cross_resolution_consistent": consistent,
+        "confidence": confidence,
+        "confidence_label": label,
+    }
 
 
 def _differential_render_proof(
@@ -297,7 +384,7 @@ class PdfParser(DocumentParser):
                 page_no = page_idx + 1
                 page_rect = page.rect
                 has_scan_bg = _page_has_full_scan_image(page)
-                page_img = _pixmap_to_pil(page.get_pixmap(dpi=_ANALYSIS_DPI, alpha=False))
+                page_img = _pixmap_to_pil(page.get_pixmap(dpi=_FAST_PASS_DPI, alpha=False))
 
                 spans = _extract_trace_spans(page)
                 hidden_spans: list[tuple[_SpanCandidate, HiddenReason, dict[str, Any]]] = []
@@ -358,30 +445,42 @@ class PdfParser(DocumentParser):
 
                     # 4. Microscopic font (< 2pt)
                     if sp.size < _TINY_FONT_PT:
-                        max_diff, ratio = _differential_render_proof(doc, page_idx, sp.bbox)
+                        contrast, contrast_ratio = _local_contrast_metrics(page_img, page_rect, sp.bbox)
+                        proof = _multi_res_differential_proof(doc, page_idx, sp.bbox, confirm_always=True)
                         hidden_spans.append(
                             (
                                 sp,
                                 HiddenReason.PDF_TINY_FONT,
                                 {
                                     "font_size_pt": round(sp.size, 3),
-                                    "render_max_pixel_diff": max_diff,
-                                    "render_changed_pixel_ratio": ratio,
+                                    "local_contrast": contrast,
+                                    "local_contrast_ratio": contrast_ratio,
+                                    "render_max_pixel_diff": proof["max_diff"],
+                                    "render_changed_pixel_ratio": proof["changed_ratio"],
+                                    "differential_resolutions": proof["resolutions"],
+                                    "resolution_passes": proof["passes"],
+                                    "cross_resolution_consistent": proof["cross_resolution_consistent"],
+                                    "confidence": proof["confidence"],
+                                    "confidence_label": proof["confidence_label"],
                                 },
                             )
                         )
                         continue
 
-                    # 5. Fast visual check -> Differential Rendering Proof for white/camouflaged/occluded text
-                    # White text on a high-contrast dark banner (contrast > 45) is visually legible; skip scratch clone.
-                    contrast = _local_contrast(page_img, page_rect, sp.bbox)
-                    suspect_visual = contrast <= 22 or (_is_mostly_white_rgb(sp.color_rgb) and contrast <= 45)
+                    # 5. Fast contrast check -> Multi-resolution Differential Rendering Proof (100 DPI + 200 DPI)
+                    # White text on a high-contrast dark banner is visually legible; skip scratch clone.
+                    contrast, contrast_ratio = _local_contrast_metrics(page_img, page_rect, sp.bbox)
+                    suspect_visual = (
+                        contrast <= 22
+                        or contrast_ratio <= _WATERMARK_MIN_CONTRAST_RATIO
+                        or (
+                            _is_mostly_white_rgb(sp.color_rgb)
+                            and (contrast <= 45 or contrast_ratio < _LEGIBLE_CONTRAST_RATIO)
+                        )
+                    )
                     if suspect_visual:
-                        max_diff, ratio = _differential_render_proof(doc, page_idx, sp.bbox)
-                        if (
-                            max_diff <= _DIFF_MAX_CHANNEL_THRESHOLD
-                            or ratio <= _DIFF_CHANGED_RATIO_THRESHOLD
-                        ):
+                        proof = _multi_res_differential_proof(doc, page_idx, sp.bbox)
+                        if proof["confirmed_invisible"]:
                             reason = (
                                 HiddenReason.PDF_WHITE_OR_CAMOUFLAGE
                                 if _is_mostly_white_rgb(sp.color_rgb)
@@ -395,9 +494,15 @@ class PdfParser(DocumentParser):
                                         "font_size_pt": round(sp.size, 2),
                                         "color_rgb": list(sp.color_rgb),
                                         "local_contrast": contrast,
-                                        "render_max_pixel_diff": max_diff,
-                                        "render_changed_pixel_ratio": ratio,
-                                        "proof": "differential_rendering_oracle",
+                                        "local_contrast_ratio": contrast_ratio,
+                                        "render_max_pixel_diff": proof["max_diff"],
+                                        "render_changed_pixel_ratio": proof["changed_ratio"],
+                                        "differential_resolutions": proof["resolutions"],
+                                        "resolution_passes": proof["passes"],
+                                        "cross_resolution_consistent": proof["cross_resolution_consistent"],
+                                        "confidence": proof["confidence"],
+                                        "confidence_label": proof["confidence_label"],
+                                        "proof": "multi_resolution_differential_rendering_oracle",
                                     },
                                 )
                             )
