@@ -105,6 +105,7 @@ def scan_directory(
     total_findings = 0
     flagged_files = 0
     skipped_files = 0
+    error_files = 0
 
     for fp in files:
         try:
@@ -115,7 +116,11 @@ def scan_directory(
             if baseline_fps:
                 rep = filter_by_baseline(rep, baseline_fps, base_dir=target)
             reports.append(rep)
-            if rep.metadata.get("encrypted"):
+            parse_error = rep.metadata.get("parse_error")
+            if parse_error:
+                error_files += 1
+                errors.append({"file": str(fp), "error": str(parse_error)})
+            elif rep.metadata.get("encrypted") or rep.metadata.get("skipped"):
                 skipped_files += 1
             if rep.findings:
                 flagged_files += 1
@@ -131,7 +136,7 @@ def scan_directory(
         flagged_files=flagged_files,
         total_findings=total_findings,
         max_severity=max_sev,
-        fully_scanned_files=len(reports) - skipped_files,
+        fully_scanned_files=len(reports) - skipped_files - error_files,
         skipped_files=skipped_files,
         errors=errors,
         reports=reports,

@@ -317,7 +317,14 @@ def build_ui_payload(path: Path, display_name: str, dpi: int = 115) -> dict[str,
     report = replace(report, source_path=safe_name)
 
     encrypted = bool(report.metadata.get("encrypted"))
-    scan_status = "not_scanned" if encrypted else "scanned"
+    skipped = bool(report.metadata.get("skipped"))
+    parse_error = bool(report.metadata.get("parse_error"))
+    if parse_error:
+        scan_status = "parse_error"
+    elif encrypted or skipped:
+        scan_status = "not_scanned"
+    else:
+        scan_status = "scanned"
     raw_len = len(parsed.raw_text)
     clean_len = len(report.sanitized_text)
     diff_truncated = raw_len > MAX_DIFF_CHARS or clean_len > MAX_DIFF_CHARS

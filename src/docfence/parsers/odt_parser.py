@@ -57,7 +57,17 @@ class OdtParser(DocumentParser):
         try:
             archive = zipfile.ZipFile(path)
         except (OSError, zipfile.BadZipFile):
-            return ParsedDocument(str(path), "odt", "", "", findings, 1)
+            msg = "Unreadable or invalid OpenDocument archive."
+            return ParsedDocument(
+                source_path=str(path),
+                format_name="odt",
+                raw_text="",
+                visible_text="",
+                findings=findings,
+                benign_notes=[msg],
+                page_count=1,
+                metadata={"parse_error": msg},
+            )
         with archive:
             for info in archive.infolist():
                 name = PurePosixPath(info.filename).name
