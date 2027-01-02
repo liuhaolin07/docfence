@@ -25,7 +25,7 @@ AI agents, RAG pipelines, browser agents, and automated resume/paper reviewers e
 
 Unlike LLM-based prompt guards, **DocFence runs 100% locally with zero API keys and deterministic evidence**:
 
-1. **Differential Rendering Visibility Proof (PDF)**: For suspicious or camouflaged text spans, DocFence renders the clipped bounding box *before* and *after* stripping **only** that text while preserving background images and vector shapes. Near-zero pixel delta mathematically proves the text is invisible to humans — catching white-on-white *and* rectangle-occluded text without flagging legible white text on dark banners!
+1. **Differential Rendering Visibility Evidence (PDF)**: For suspicious or camouflaged text spans, DocFence renders the clipped bounding box *before* and *after* stripping **only** that text while preserving background images and vector shapes. Near-zero pixel delta provides deterministic differential-rendering visibility evidence (under the configured DPI and pixel-delta threshold) — catching white-on-white *and* rectangle-occluded text without flagging legible white text on dark banners!
 2. **Benign OCR Layer Guard**: Recognizes legitimate searchable `3 Tr` OCR layers behind scanned pages so normal scanned PDFs produce zero false positives.
 3. **Visual X-Ray Diff (`--xray`)**: Renders a side-by-side PNG (`Human View` vs `DocFence X-Ray`) highlighting hidden text in vivid red callout boxes alongside the sanitized safe text.
 
@@ -93,7 +93,7 @@ After checkout, add these steps to a job with `contents: read` and `security-eve
 permissions. The upload runs even when a finding fails the scan.
 
 ```yaml
-- uses: liuhaolin07/docfence@v0.7.1
+- uses: liuhaolin07/docfence@v0.7.2
   with: {paths: docs, fail-on: high}
 - uses: github/codeql-action/upload-sarif@v4
   if: ${{ !cancelled() && hashFiles('docfence.sarif') != '' }}
@@ -109,13 +109,13 @@ No matches produce an empty SARIF report and a successful exit.
 ### pre-commit
 
 Add this to `.pre-commit-config.yaml` and run `pre-commit install`. The hook scans
-staged documents and blocks findings at or above `high`. Pin `v0.7.1` (or a commit SHA)
+staged documents and blocks findings at or above `high`. Pin `v0.7.2` (or a commit SHA)
 for reproducible installs.
 
 ```yaml
 repos:
   - repo: https://github.com/liuhaolin07/docfence
-    rev: v0.7.1
+    rev: v0.7.2
     hooks:
       - id: docfence
 ```
@@ -174,7 +174,7 @@ Full reproduction scripts, arXiv ID list, and raw JSON metrics live in [`bench/`
 | Benign scanned OCR PDFs (4 docs, `3 Tr`) | **4/4 FP (100%)** | **0/4 FP (0%)** | Benign OCR guard preserves searchable text layers |
 | PDF attack recall (6 canary vectors) | 5/6 (83.3%) — **missed `rect-occlusion`** | **6/6 (100%)** | Differential rendering catches normal dark text occluded by opaque shapes |
 | Cross-format component & requirements ablation (`bench/run_cross_format_ablation.py`) | L0 plaintext: 16/28 (57.1%), 2/12 FP | **L4 Full: 28/28 (100.0%), 0/12 FP** | Positive LOO delta on every layer (`-parsers`: 18 missed, `-stealth`: 3, `-confusables`: 2, `-obfuscated`: 5); 6/6 policy/baseline/`scan-dir` checks PASS; 9/9 stress probes caught |
-| Cross-format test suite (`tests/` + `corpus/`) | — | **205 passed, 3 skipped** | Verified locally & in CI (`v0.7.0`, Ubuntu/Windows × Python 3.10/3.12); covers `.csv`/`.tex`/`.rtf`/`.xml`/`.mbox`/`.ipynb`/`.epub`/`.odt`/config/`.ics`/`.xlsx`/`.pptx`/archives, embedded Office media, DOCX dark-fill guard, PDF off-page dedupe & math calibration, EN/ZH/JA/KO heuristics, NFKC/CSS `content:`, link spoofing, spaced/leet/Morse, `docfence init`, MCP `docfence_scan_dir`, optional LangChain/LlamaIndex/FastAPI integrations, **40/40 `docfence canary`** round-trips across 14 formats, composite Action/pre-commit tests, and plugin contract tests |
+| Cross-format test suite (`tests/` + `corpus/`) | — | **214 passed, 3 skipped** | Verified locally & in CI (`v0.7.2`, Ubuntu/Windows × Python 3.10/3.12); covers `.csv`/`.tex`/`.rtf`/`.xml`/`.mbox`/`.ipynb`/`.epub`/`.odt`/config/`.ics`/`.xlsx`/`.pptx`/archives, embedded Office media, DOCX dark-fill guard, PDF off-page dedupe & math calibration, EN/ZH/JA/KO heuristics, NFKC/CSS `content:`, link spoofing, spaced/leet/Morse, `docfence init`, MCP `docfence_scan_dir`, optional LangChain/LlamaIndex/FastAPI integrations, **40/40 `docfence canary`** round-trips across 14 formats, composite Action/pre-commit tests (40-ext registry sync), relative-path baselines, `--strict` exit codes, emoji/Persian-safe sanitization, and plugin contract tests |
 
 ---
 
@@ -189,7 +189,7 @@ DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`
 **DocFence** 是一款零大模型依赖、纯本地确定性的**多模态隐形提示注入 X 光检测与清洗工具**，面向 RAG 知识库、AI Agent、浏览器自动化、简历与论文审稿流水线。
 
 核心特性：
-- **快速安装与 MCP 接入**：已上架 [PyPI](https://pypi.org/project/docfence/)，可直接 `pip install docfence`、`uvx docfence demo --out-dir demo_out` 或以零依赖 stdio MCP Server（`uvx docfence mcp --allow-root /path/to/docs`，含 `docfence_scan_dir`）接入 Claude Desktop / Cursor / Windsurf；另提供可选 `docfence[server]`、`docfence[langchain]`、`docfence[llamaindex]` 扩展，以及 **GitHub Action（`liuhaolin07/docfence@v0.7.1`）** 与 **pre-commit hook** 一键接入 CI。
+- **快速安装与 MCP 接入**：已上架 [PyPI](https://pypi.org/project/docfence/)，可直接 `pip install docfence`、`uvx docfence demo --out-dir demo_out` 或以零依赖 stdio MCP Server（`uvx docfence mcp --allow-root /path/to/docs`，含 `docfence_scan_dir`）接入 Claude Desktop / Cursor / Windsurf；另提供可选 `docfence[server]`、`docfence[langchain]`、`docfence[llamaindex]` 扩展，以及 **GitHub Action（`liuhaolin07/docfence@v0.7.2`）** 与 **pre-commit hook** 一键接入 CI。
 - **PDF 渲染差分可见性证明**：仅移除目标文本并保留底图/矢量遮挡后对比前后像素差分，确定性揪出白底白字、矩形遮挡、`3 Tr` 不可见层、极小字号、页外文本，同时**放行深色底上的正常白字**与**正常扫描件 OCR 透明层**。
 - **多模态、压缩包与混淆检测覆盖**：PDF、HTML/DOM/ARIA（含 `clip-path`/`scale(0)`/透明色）、DOCX、**Excel (`.xlsx`)**、**PowerPoint (`.pptx`)**、**安全递归压缩包（`.zip`/`.tar.gz` 等，阻断 zip-slip 与炸弹）**、SVG/PNG/JPEG/WebP 元数据、**Email/EML**、**日历（`.ics`）**、Markdown、Unicode Tag/GlassWorm/Bidi、**西里尔/希腊同形字与全角 ASCII**，以及 **Base64 / Hex / URL 编码 / ROT13** 混淆指令。
 - **一键显影与清洗**：输出「人眼所见 vs AI 所见」红框 X 光对比 PNG、交互式 HTML 报告、SARIF 2.1.0 以及剥离隐藏载荷后的干净纯文本。

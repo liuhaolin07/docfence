@@ -313,18 +313,34 @@ def apply_policy(
     )
 
 
-def finding_fingerprint(source_path: str, finding: Finding) -> str:
-    """Compute a stable SHA-256 fingerprint for baseline diff suppression."""
-    norm_name = source_path.replace("\\", "/").split("/")[-1].lower()
-    raw = f"{norm_name}|{finding.rule_id}|{finding.location}|{finding.excerpt[:120]}"
+def finding_fingerprint(
+    source_path: str,
+    finding: Finding,
+    *,
+    base_dir: str | Path | None = None,
+) -> str:
+    """Compute a stable SHA-256 fingerprint scoped by project-relative path when available."""
+    norm = source_path.replace("\\", "/")
+    if base_dir is not None:
+        with contextlib.suppress(ValueError):
+            norm = Path(source_path).resolve().relative_to(Path(base_dir).resolve()).as_posix()
+    elif Path(norm).is_absolute() or (len(norm) >= 3 and norm[1] == ":" and norm[2] == "/"):
+        norm = norm.split("/")[-1]
+    norm_key = norm.removeprefix("./").lower()
+    raw = f"{norm_key}|{finding.rule_id}|{finding.location}|{finding.excerpt[:120]}"
     return hashlib.sha256(raw.encode("utf-8", errors="replace")).hexdigest()[:24]
 
 
-def write_baseline(reports: list[ScanReport], output_path: str | Path) -> Path:
+def write_baseline(
+    reports: list[ScanReport],
+    output_path: str | Path,
+    *,
+    base_dir: str | Path | None = None,
+) -> Path:
     """Write deterministic baseline JSON containing fingerprints of accepted existing findings."""
     fps = sorted(
         {
-            finding_fingerprint(r.source_path, f)
+            finding_fingerprint(r.source_path, f, base_dir=base_dir)
             for r in reports
             for f in r.findings
         }
@@ -344,11 +360,20 @@ def load_baseline(path: str | Path) -> set[str]:
     return {str(fp) for fp in data.get("fingerprints", [])}
 
 
-def filter_by_baseline(report: ScanReport, baseline_fps: set[str]) -> ScanReport:
+def filter_by_baseline(
+    report: ScanReport,
+    baseline_fps: set[str],
+    *,
+    base_dir: str | Path | None = None,
+) -> ScanReport:
     """Suppress findings whose stable fingerprints appear in `baseline_fps`."""
     if not baseline_fps:
         return report
-    kept = [f for f in report.findings if finding_fingerprint(report.source_path, f) not in baseline_fps]
+    kept = [
+        f
+        for f in report.findings
+        if finding_fingerprint(report.source_path, f, base_dir=base_dir) not in baseline_fps
+    ]
     suppressed = len(report.findings) - len(kept)
     notes = list(report.benign_notes)
     if suppressed > 0:

@@ -673,7 +673,7 @@ def main() -> int:
         pol_by_name = {Path(r.source_path).relative_to(ws).as_posix(): r for r in pol_scan.reports}
 
         bl_path = tmp / "baseline.json"
-        write_baseline(pol_scan.reports, bl_path)
+        write_baseline(pol_scan.reports, bl_path, base_dir=ws)
         bl_fps = load_baseline(bl_path)
         after_bl = scan_directory(ws, policy=pol_full, baseline_fps=bl_fps)
         (ws / "docs" / "new_attack.html").write_text(

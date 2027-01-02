@@ -128,6 +128,10 @@ def test_action_and_hook_include_empty_sarif_and_registry_extensions():
     assert 'if [[ -n "$SARIF_OUTPUT" ]]; then' in action
     assert 'args+=(--sarif="$SARIF_OUTPUT")' in action
     assert {".xhtml", ".mdx"}.issubset(DOCUMENTS)
+    from docfence.registry import default_registry
+
+    registry_exts = {ext for p in default_registry().parsers for ext in p.extensions}
+    assert registry_exts == DOCUMENTS
     assert "xhtml" in hook
     assert "mdx" in hook
 

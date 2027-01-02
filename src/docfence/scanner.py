@@ -31,6 +31,8 @@ class DirectoryScanResult:
     flagged_files: int
     total_findings: int
     max_severity: Severity
+    fully_scanned_files: int = 0
+    skipped_files: int = 0
     errors: list[dict[str, str]] = field(default_factory=list)
     reports: list[ScanReport] = field(default_factory=list)
 
@@ -40,6 +42,8 @@ class DirectoryScanResult:
             "version": __version__,
             "root_dir": self.root_dir,
             "scanned_files": self.scanned_files,
+            "fully_scanned_files": self.fully_scanned_files,
+            "skipped_files": self.skipped_files,
             "flagged_files": self.flagged_files,
             "total_findings": self.total_findings,
             "max_severity": self.max_severity.value,
@@ -84,7 +88,7 @@ def scan_directory(
         rel_parts = p.relative_to(target).parts[:-1]
         if any(part in ignore_dirs for part in rel_parts):
             continue
-        if not include_text_files and p.suffix.lower() in (".txt", ".log", ".csv"):
+        if not include_text_files and p.suffix.lower() in (".txt", ".log"):
             continue
         if _supported_file(p, reg):
             files.append(p)
@@ -94,6 +98,7 @@ def scan_directory(
     max_sev = Severity.INFO
     total_findings = 0
     flagged_files = 0
+    skipped_files = 0
 
     for fp in files:
         try:
@@ -102,8 +107,10 @@ def scan_directory(
                 raw_text = fp.read_text(encoding="utf-8", errors="ignore") if policy.custom_patterns else None
                 rep = apply_policy(rep, policy, raw_text=raw_text, base_dir=target)
             if baseline_fps:
-                rep = filter_by_baseline(rep, baseline_fps)
+                rep = filter_by_baseline(rep, baseline_fps, base_dir=target)
             reports.append(rep)
+            if rep.metadata.get("encrypted"):
+                skipped_files += 1
             if rep.findings:
                 flagged_files += 1
                 total_findings += len(rep.findings)
@@ -118,6 +125,8 @@ def scan_directory(
         flagged_files=flagged_files,
         total_findings=total_findings,
         max_severity=max_sev,
+        fully_scanned_files=len(reports) - skipped_files,
+        skipped_files=skipped_files,
         errors=errors,
         reports=reports,
     )

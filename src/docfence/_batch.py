@@ -10,26 +10,13 @@ from tempfile import TemporaryDirectory
 from urllib.parse import quote
 
 from docfence import __version__
+from docfence.registry import default_registry
 
 from .cli import main as cli
 
-DOCUMENTS = {
-    ".pdf",
-    ".docx",
-    ".html",
-    ".htm",
-    ".xhtml",
-    ".md",
-    ".markdown",
-    ".mdx",
-    ".txt",
-    ".svg",
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".webp",
-    ".eml",
-}
+DOCUMENTS: frozenset[str] = frozenset(
+    ext for parser in default_registry().parsers for ext in parser.extensions
+)
 
 
 def _is_safe_path(path: Path, root: Path) -> bool:
