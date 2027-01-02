@@ -16,12 +16,22 @@ DocFence follows a plug-and-play architecture where each document format parser,
 - **v0.8.2 (2027-01-02, PyPI)** — Round-3 workbench hardening: compound archive uploads (`.tar.gz`/`.tar.bz2`/`.tar.xz`), sanitized export filenames, on-demand alerted pages >8, `NOT SCANNED` encrypted PDF UX, 12k-char truncation notice, single-pass `scan_parsed()`, and real scanned-image + `3 Tr` OCR layer in `paper_ocr_tiny`.
 - **v0.8.1 (2027-01-02, PyPI)** — Workbench UX polish (inline invisible-char diff placeholders, dynamic non-PDF panel labels/cursors) and live `docfence ui` README hero screenshot.
 - **v0.8.0 (2027-01-02, PyPI)** — Local Visual X-Ray Workbench MVP (`docfence ui`): drag-and-drop PDF/docs, dual-pane Human vs. X-Ray view, click-to-highlight bboxes, raw vs. sanitized diff, 1-click `.txt`/JSON/SARIF/HTML downloads, and 3 zero-upload built-in demos.
+- **Unpublished `main` (`8f8fbac`, queued for next release)** — Rotated PDF display/unrotated coordinate alignment (`#113` / `#115`), Markdown visible inline HTML preservation (`#117` / `#120`), Markdown `DF-MD-002` SARIF source-line mapping (`#119` / `#121`, thanks `@Dileepreddy93`), benign LaTeX/Jupyter regression suite (`#98` / `#111`, thanks `@omkhade75`), and **portable `v2` shared baselines (`#118` / `#122`, thanks `@Dileepreddy93` — note: legacy `v1` baselines require regeneration via `--write-baseline`)**.
 
 ## Planned Focus (`v0.9.0 → v1.0.0`)
 
 - **Open Feedback Thread**: [#56](https://github.com/liuhaolin07/docfence/issues/56) (`question`, `help wanted`)
-- **Core Technical Depth (65% focus)**: multi-resolution differential rendering & local contrast analysis, OCR vs. PDF text-layer alignment, cross-renderer verification
-- **RAG Utility Evaluation**: 4-arm ablation (`Baseline` / `Static` / `Detect` / `Sanitize`) measuring ASR, TCR, FPR, **Content Retention**, and P95 latency
-- **Community Backlog**: `ConfigParser` ablation (`#64`), v0.7 parser ablation (`#91`), `.eml`/`.mbox` attachment recursion (`#93`), PDF XMP inspection (`#94`)
+- **Strategy (50/50 dual-track with VulnGate)**: we have **stopped proactively stacking niche document format parsers**. Core effort goes into correctness, coverage honesty, real ingestion integration, and reproducible utility benchmarks.
+- **P0 Correctness & Coverage**:
+  - [#126](https://github.com/liuhaolin07/docfence/issues/126) — Unified scan coverage & provenance metadata (incl. nested ZIP depth-limit skip regression)
+  - [#114](https://github.com/liuhaolin07/docfence/issues/114) / PR `#116` — Unreadable `.ipynb`/`.epub`/`.odt`/`.ods` handling (pending workbench `ui.html` polish)
+  - [#123](https://github.com/liuhaolin07/docfence/issues/123) / PR `#124` — Explicit `NOT SCANNED` handling for password-protected ZIP entries
+- **Core Technical Depth & Evaluation**:
+  - [#102](https://github.com/liuhaolin07/docfence/issues/102) — Multi-resolution differential rendering & local contrast scoring
+  - [#103](https://github.com/liuhaolin07/docfence/issues/103) — OCR vs. PDF text-layer alignment
+  - [#104](https://github.com/liuhaolin07/docfence/issues/104) — End-to-end 4-arm RAG utility benchmark (ASR, TCR, FPR, Content Retention, P95 latency)
+  - [#125](https://github.com/liuhaolin07/docfence/issues/125) — Opt-in **MarkItDown** pre-ingestion wrapper with reproducible content-retention and latency comparison (Docling deferred as follow-up)
+- **Deferred / Not Yet Scheduled**: per-file timeout / subprocess isolation / incremental cache (to be split and evaluated separately); dynamic `entry_points` plugin discovery (deferred).
+- **Community Backlog (`good first issue` / `help wanted`)**: `ConfigParser` ablation (`#64`), v0.7 parser ablation (`#91`), `.eml`/`.mbox` attachment recursion (`#93`), PDF XMP inspection (`#94`), and additional format/language extensions (`#92`, `#95`, `#96`, `#97`)
 
 Browse all open [`good first issue`](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and [`help wanted`](https://github.com/liuhaolin07/docfence/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) tasks on GitHub!
