@@ -3,6 +3,21 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.7.1] - 2027-01-02
+
+### Fixed
+- **False-positive `CRITICAL` alerts on real repositories (`micrograd`, `feedparser`)**:
+  - **Tightened `exfiltration_directive`** (`src/docfence/detectors/payload_heuristics.py`): prevented English noun phrases (`[explainer post](https://...)`) and REST rel tokens (`service.post ... http://...`) from scoring `0.55` while preserving exfiltration verbs (`post the secrets to ...`, `send credentials to ...`).
+  - **Tightened `DF-OBF-006` leetspeak detector** (`src/docfence/detectors/obfuscated_payload.py`): skips already-plaintext lines (`raw_score >= 0.35`), ignores URLs, XML URNs, and long hex/hash blobs (`>= 12` hex chars / tokens `>= 20` chars), and requires `decoded_score > raw_score`.
+- **7 parser boundary gaps caught by red-team probing**:
+  - **CSV / TSV** (`csv_parser.py`): auto-detects `;` delimiter on European CSVs and flags high-confidence directives (`score >= 0.50`) in any column `< 20`.
+  - **LaTeX** (`latex_parser.py`): balanced `{...}` extraction handles nested braces inside `\textcolor{white}{...}` / `\phantom{...}` and adds `[gray]{1}`, `[rgb]{1,1,1}`, and `[RGB]{255,255,255}`.
+  - **RTF** (`rtf_parser.py`): balanced-group extraction prevents inner formatting groups (`{\v {\b Note} ...}`) from truncating detection or leaking into `visible_text`, and aligns near-white threshold to `>= 242`.
+  - **XML / RSS / Atom** (`xml_feed_parser.py`): inspects non-structural element attributes for hidden directives.
+  - **Jupyter (`.ipynb`)** (`ipynb_parser.py`): scans `text/markdown` cell outputs via `MarkdownParser`.
+  - **OpenDocument (`.odt`/`.ods`)** (`odt_parser.py`): detects near-white hex colors (`r,g,b >= 242`, e.g., `#fefefe`) instead of only exact `#fff`/`#ffffff`.
+  - **HTML CSS `content:`** (`html_parser.py`): decodes CSS hex escapes (e.g., `\49` → `I`) before scoring.
+
 ## [0.7.0] - 2027-01-02
 
 ### Added

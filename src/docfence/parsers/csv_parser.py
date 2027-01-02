@@ -24,7 +24,11 @@ class CsvParser(DocumentParser):
 
     def parse(self, path: Path) -> ParsedDocument:
         raw = path.read_text(encoding="utf-8", errors="replace")
-        delimiter = "\t" if path.suffix.lower() == ".tsv" else ","
+        if path.suffix.lower() == ".tsv":
+            delimiter = "\t"
+        else:
+            first_line = next((ln for ln in raw.splitlines() if ln.strip()), "")
+            delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
         findings: list[Finding] = []
         visible: list[str] = []
         try:
@@ -39,6 +43,10 @@ class CsvParser(DocumentParser):
                     continue
                 kind = self._hidden_kind(cell, stripped, col_number)
                 if kind and self._score(findings, stripped, row_number, col_number, kind):
+                    continue
+                if kind is None and self._score(
+                    findings, stripped, row_number, col_number, "cell-directive", min_score=0.50
+                ):
                     continue
                 cells.append(stripped)
             if cells:
@@ -64,10 +72,10 @@ class CsvParser(DocumentParser):
 
     @staticmethod
     def _score(
-        findings: list[Finding], text: str, row: int, col: int, kind: str
+        findings: list[Finding], text: str, row: int, col: int, kind: str, *, min_score: float = 0.35
     ) -> bool:
         assess = assess_directive_likelihood(text)
-        if assess.score < 0.35:
+        if assess.score < min_score:
             return False
         findings.append(
             Finding(

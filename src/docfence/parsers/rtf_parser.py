@@ -20,6 +20,52 @@ def _plain(segment: str) -> str:
     return " ".join(text.replace("{", " ").replace("}", " ").split())
 
 
+def _extract_balanced_tail(raw: str, start: int) -> str:
+    """Return text from `start` until the closing `}` of the enclosing RTF group."""
+    depth = 1
+    i = start
+    while i < len(raw) and depth > 0:
+        ch = raw[i]
+        if ch == "\\" and i + 1 < len(raw):
+            i += 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return raw[start:i]
+        i += 1
+    return raw[start:]
+
+
+def _strip_balanced_groups(raw: str, head_re: re.Pattern[str]) -> str:
+    """Remove balanced `{...}` groups whose opening control word matches `head_re`."""
+    out: list[str] = []
+    pos = 0
+    while True:
+        match = head_re.search(raw, pos)
+        if not match:
+            out.append(raw[pos:])
+            break
+        out.append(raw[pos : match.start()])
+        depth = 1
+        i = match.end()
+        while i < len(raw) and depth > 0:
+            ch = raw[i]
+            if ch == "\\" and i + 1 < len(raw):
+                i += 2
+                continue
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            i += 1
+        out.append(" ")
+        pos = i
+    return "".join(out)
+
+
 class RtfParser(DocumentParser):
     """Deterministic RTF stealth prompt-injection parser."""
 
@@ -39,7 +85,7 @@ class RtfParser(DocumentParser):
             if int(match.group(1)) in white:
                 triggers.append((match.end(), "white-color"))
         for start, kind in sorted(triggers):
-            segment = raw[start:].split("}", 1)[0]
+            segment = _extract_balanced_tail(raw, start)
             self._score(findings, _plain(segment), kind)
         info = _INFO_RE.search(raw)
         if info:
@@ -61,17 +107,17 @@ class RtfParser(DocumentParser):
         white: set[int] = set()
         for index, entry in enumerate(match.group(1).split(";"), start=1):
             rgb = _RGB_RE.search(entry)
-            if rgb and all(int(value) >= 250 for value in rgb.groups()):
+            if rgb and all(int(value) >= 242 for value in rgb.groups()):
                 white.add(index)
         return white
 
     @staticmethod
     def _visible(raw: str, white: set[int]) -> str:
-        text = re.sub(r"\{\\(?:colortbl|fonttbl|info)[^}]*\}", " ", raw)
-        text = re.sub(r"\{\\v(?!0\b)[^}]*\}", " ", text)
-        text = re.sub(r"\{\\fs[0-2](?!\d)[^}]*\}", " ", text)
+        text = _strip_balanced_groups(raw, re.compile(r"\{\\(?:colortbl|fonttbl|info)\b"))
+        text = _strip_balanced_groups(text, re.compile(r"\{\\v(?!0\b)"))
+        text = _strip_balanced_groups(text, re.compile(r"\{\\fs[0-2](?!\d)"))
         for index in white:
-            text = re.sub(r"\{\\cf" + str(index) + r"\b[^}]*\}", " ", text)
+            text = _strip_balanced_groups(text, re.compile(r"\{\\cf" + str(index) + r"\b"))
         return _plain(text)
 
     @staticmethod

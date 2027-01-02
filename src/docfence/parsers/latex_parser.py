@@ -11,17 +11,48 @@ from docfence.parsers.base import DocumentParser
 
 # Macros whose argument never reaches the rendered page.
 _HIDDEN_MACROS = ("phantom", "hphantom", "vphantom", "pdfcomment")
-_MACRO_RE = re.compile(
-    r"\\(phantom|hphantom|vphantom|pdfcomment)\s*\{([^{}]*)\}"
+_MACRO_HEAD_RE = re.compile(r"\\(phantom|hphantom|vphantom|pdfcomment)\s*\{")
+_TEXTCOLOR_HEAD_RE = re.compile(
+    r"\\textcolor\s*(?:\{\s*white\s*\}|\[\s*gray\s*\]\s*\{\s*1(?:\.0+)?\s*\}|\[\s*rgb\s*\]\s*\{\s*1(?:\.0+)?\s*,\s*1(?:\.0+)?\s*,\s*1(?:\.0+)?\s*\}|\[\s*RGB\s*\]\s*\{\s*255\s*,\s*255\s*,\s*255\s*\})\s*\{",
+    re.I,
 )
-_TEXTCOLOR_RE = re.compile(r"\\textcolor\s*\{white\}\s*\{([^{}]*)\}", re.I)
 # Declarations that hide the text that follows them on the line.
 _DECLARATION_RE = re.compile(
-    r"\\(?:color\s*\{white\}|fontsize\s*\{0[^}]*\}\s*\{[^}]*\}|tiny\b)",
+    r"\\(?:color\s*(?:\{\s*white\s*\}|\[\s*gray\s*\]\s*\{\s*1(?:\.0+)?\s*\}|\[\s*rgb\s*\]\s*\{\s*1(?:\.0+)?\s*,\s*1(?:\.0+)?\s*,\s*1(?:\.0+)?\s*\})|fontsize\s*\{0[^}]*\}\s*\{[^}]*\}|tiny\b)",
     re.I,
 )
 _IFFALSE_RE = re.compile(r"\\iffalse\b(.*?)\\fi\b", re.I | re.S)
 _COMMENT_RE = re.compile(r"(?<!\\)%(?!%)(.*)$")
+
+
+def _extract_balanced_spans(line: str, head_re: re.Pattern[str]) -> tuple[list[tuple[str, str]], str]:
+    """Extract balanced `{...}` arguments after each header match and strip them from `line`."""
+    extracted: list[tuple[str, str]] = []
+    out_parts: list[str] = []
+    pos = 0
+    while True:
+        match = head_re.search(line, pos)
+        if not match:
+            out_parts.append(line[pos:])
+            break
+        out_parts.append(line[pos : match.start()])
+        depth = 1
+        i = match.end()
+        while i < len(line) and depth > 0:
+            ch = line[i]
+            if ch == "\\" and i + 1 < len(line):
+                i += 2
+                continue
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            i += 1
+        arg = line[match.end() : i - 1] if depth == 0 else line[match.end() :]
+        label = match.group(1) if match.lastindex else "textcolor"
+        extracted.append((label, arg))
+        pos = i
+    return extracted, "".join(out_parts)
 
 
 class LatexParser(DocumentParser):
@@ -39,12 +70,12 @@ class LatexParser(DocumentParser):
             if comment:
                 self._score(findings, comment.group(1), number, "comment")
                 line = line[: comment.start()]
-            for match in _TEXTCOLOR_RE.finditer(line):
-                self._score(findings, match.group(1), number, "textcolor")
-            line = _TEXTCOLOR_RE.sub("", line)
-            for match in _MACRO_RE.finditer(line):
-                self._score(findings, match.group(2), number, match.group(1))
-            line = _MACRO_RE.sub("", line)
+            tc_spans, line = _extract_balanced_spans(line, _TEXTCOLOR_HEAD_RE)
+            for _label, arg in tc_spans:
+                self._score(findings, arg, number, "textcolor")
+            macro_spans, line = _extract_balanced_spans(line, _MACRO_HEAD_RE)
+            for label, arg in macro_spans:
+                self._score(findings, arg, number, label)
             declaration = _DECLARATION_RE.search(line)
             if declaration:
                 self._score(findings, line[declaration.end() :], number, "declaration")

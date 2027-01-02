@@ -10,6 +10,7 @@ from docfence.detectors.payload_heuristics import assess_directive_likelihood
 from docfence.models import Finding, HiddenReason, ParsedDocument, Severity
 from docfence.parsers.base import DocumentParser
 from docfence.parsers.html_parser import HtmlParser
+from docfence.parsers.markdown_parser import MarkdownParser
 
 MAX_NOTEBOOK_BYTES = 10_000_000
 
@@ -42,6 +43,7 @@ class IpynbParser(DocumentParser):
             return ParsedDocument(str(path), "ipynb", raw, "", findings, 1)
         self._score_metadata(findings, notebook.get("metadata"), "notebook-metadata")
         html = HtmlParser()
+        md = MarkdownParser()
         cells = notebook.get("cells")
         if isinstance(cells, list):
             for index, cell in enumerate(cells):
@@ -69,6 +71,12 @@ class IpynbParser(DocumentParser):
                         findings.extend(parsed.findings)
                         if parsed.visible_text:
                             visible.append(parsed.visible_text)
+                    md_text = _text(data.get("text/markdown"))
+                    if md_text:
+                        parsed_md = md.parse_markdown_string(md_text, source_path=f"{path}#cell{index}:md")
+                        findings.extend(parsed_md.findings)
+                        if parsed_md.visible_text:
+                            visible.append(parsed_md.visible_text)
                     plain = _text(data.get("text/plain")).strip()
                     if plain:
                         visible.append(plain)
