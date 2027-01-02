@@ -93,6 +93,9 @@ def report_to_sarif(report: ScanReport) -> dict[str, Any]:
                 "name": f.reason.value,
                 "shortDescription": {"text": f.title},
             }
+        start_line = f.page or 1
+        if report.format_name == "markdown" and f.rule_id == "DF-MD-002":
+            start_line = f.evidence.get("source_line", start_line)
         results.append(
             {
                 "ruleId": f.rule_id,
@@ -102,7 +105,7 @@ def report_to_sarif(report: ScanReport) -> dict[str, Any]:
                     {
                         "physicalLocation": {
                             "artifactLocation": {"uri": Path(report.source_path).name},
-                            "region": {"startLine": f.page or 1},
+                            "region": {"startLine": start_line},
                         }
                     }
                 ],
