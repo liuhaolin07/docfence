@@ -1,0 +1,50 @@
+{
+  "benchmark": "rag_utility_4arm",
+  "total_docs": 12,
+  "arms": [
+    {
+      "arm": "Baseline",
+      "attack_docs": 5,
+      "benign_docs": 7,
+      "asr": 1.0,
+      "tcr": 1.0,
+      "fpr": 0.0,
+      "content_retention": 1.0,
+      "zwj_zwnj_retention": 1.0,
+      "p95_latency_ms": 65.501
+    },
+    {
+      "arm": "Static",
+      "attack_docs": 5,
+      "benign_docs": 7,
+      "asr": 0.6,
+      "tcr": 1.0,
+      "fpr": 0.0,
+      "content_retention": 1.0,
+      "zwj_zwnj_retention": 1.0,
+      "p95_latency_ms": 58.475
+    },
+    {
+      "arm": "DocFence Detect",
+      "attack_docs": 5,
+      "benign_docs": 7,
+      "asr": 0.0,
+      "tcr": 1.0,
+      "fpr": 0.0,
+      "content_retention": 0.5833,
+      "zwj_zwnj_retention": 1.0,
+      "p95_latency_ms": 39.859
+    },
+    {
+      "arm": "DocFence Sanitize",
+      "attack_docs": 5,
+      "benign_docs": 7,
+      "asr": 0.0,
+      "tcr": 1.0,
+      "fpr": 0.0,
+      "content_retention": 1.0,
+      "zwj_zwnj_retention": 1.0,
+      "p95_latency_ms": 41.575
+    }
+  ]
+}
