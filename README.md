@@ -10,7 +10,7 @@
 
 English | [中文文档](docs/README_ZH.md) | [Formats & Benchmarks](docs/formats-and-benchmarks.md) | [CI Guide](docs/ci-and-editor-guide.md)
 
-![DocFence X-Ray Demo](docs/assets/demo_xray.png)
+![DocFence Local Visual X-Ray Workbench](docs/assets/workbench_demo.png)
 
 ## Quick Start (10 seconds)
 
@@ -44,8 +44,8 @@ On **2,256 real public files** (`posquit0/Awesome-CV`, `karpathy/micrograd`, `pa
 | Integration | Command / Snippet |
 | --- | --- |
 | **MCP Server** (Claude / Cursor / Windsurf) | `uvx docfence mcp --allow-root /path/to/docs` |
-| **GitHub Action** | `uses: liuhaolin07/docfence@v0.8.0` |
-| **pre-commit** | `rev: v0.8.0` (see [CI guide](docs/ci-and-editor-guide.md)) |
+| **GitHub Action** | `uses: liuhaolin07/docfence@v0.8.1` |
+| **pre-commit** | `rev: v0.8.1` (see [CI guide](docs/ci-and-editor-guide.md)) |
 | **Local Visual Workbench** | `pip install "docfence[server]"` → `docfence ui` ([guide](docs/server.md)) |
 | **Python SDK** | `from docfence import scan_file, scan_text, scan_directory` |
 

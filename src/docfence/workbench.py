@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import difflib
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -132,6 +133,32 @@ def generate_demo_bytes(demo_id: str) -> tuple[str, bytes]:
     raise KeyError(f"Unknown demo id: {demo_id!r}")
 
 
+_TAG_RUN_RE = re.compile(r"[\U000e0000-\U000e007f]+")
+_BIDI_RUN_RE = re.compile(r"[\u202a-\u202e\u2066-\u2069\u061c]+")
+_ZW_CLUSTER_RE = re.compile(r"[\u200b-\u200d\u2060\ufeff]{4,}")
+
+
+def _annotate_invisible_for_display(text: str) -> str:
+    """Replace invisible smuggling runs with visible placeholders for diff display only."""
+
+    def _tag(match: re.Match[str]) -> str:
+        n = len(match.group(0))
+        return f" [{n} Unicode Tag char{'s' if n != 1 else ''}]"
+
+    def _bidi(match: re.Match[str]) -> str:
+        n = len(match.group(0))
+        return f" [{n} Bidi control char{'s' if n != 1 else ''}]"
+
+    def _zw(match: re.Match[str]) -> str:
+        n = len(match.group(0))
+        return f" [{n} zero-width chars]"
+
+    out = _TAG_RUN_RE.sub(_tag, text)
+    out = _BIDI_RUN_RE.sub(_bidi, out)
+    out = _ZW_CLUSTER_RE.sub(_zw, out)
+    return out
+
+
 def _build_diff_segments(raw_text: str, sanitized_text: str) -> list[dict[str, str]]:
     """Build compact diff segments (equal / delete / insert) capped for smooth UI rendering."""
     raw_trimmed = raw_text[:MAX_DIFF_CHARS]
@@ -144,22 +171,22 @@ def _build_diff_segments(raw_text: str, sanitized_text: str) -> list[dict[str, s
         if tag == "equal":
             txt = "\n".join(raw_lines[i1:i2])
             if txt:
-                segments.append({"type": "equal", "text": txt})
+                segments.append({"type": "equal", "text": _annotate_invisible_for_display(txt)})
         elif tag == "delete":
             txt = "\n".join(raw_lines[i1:i2])
             if txt:
-                segments.append({"type": "delete", "text": txt})
+                segments.append({"type": "delete", "text": _annotate_invisible_for_display(txt)})
         elif tag == "insert":
             txt = "\n".join(clean_lines[j1:j2])
             if txt:
-                segments.append({"type": "insert", "text": txt})
+                segments.append({"type": "insert", "text": _annotate_invisible_for_display(txt)})
         elif tag == "replace":
             del_txt = "\n".join(raw_lines[i1:i2])
             ins_txt = "\n".join(clean_lines[j1:j2])
             if del_txt:
-                segments.append({"type": "delete", "text": del_txt})
+                segments.append({"type": "delete", "text": _annotate_invisible_for_display(del_txt)})
             if ins_txt:
-                segments.append({"type": "insert", "text": ins_txt})
+                segments.append({"type": "insert", "text": _annotate_invisible_for_display(ins_txt)})
     return segments
 
 
