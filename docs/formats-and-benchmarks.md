@@ -23,8 +23,23 @@ This document collects the full format/detector matrix, integration snippets, an
 | **Jupyter (`.ipynb`)** | Notebook/cell metadata plus `text/html` and `text/markdown` cell output scanning (`DF-IPYNB-001`) |
 | **EPUB (`.epub`)** | XHTML/OPF metadata scanning with zip-slip and size guards (`DF-EPUB-001`) |
 | **OpenDocument (`.odt`/`.ods`)** | Hidden styles (incl. near-white hex colors), annotations, and meta inspection with case-insensitive DTD/ENTITY guards (`DF-ODT-001`) |
-| **Archives (`.zip`, `.tar*`)** | All 8 forms (`.zip`, `.tar`, `.tgz`, `.tbz2`, `.txz`, `.tar.gz`, `.tar.bz2`, `.tar.xz`): flat temp writes, zip-slip/symlink/hardlink blocking (`DF-ARCH-001`), bounded reads, max nesting depth `<= 2`, full inner registry scan |
+| **Archives (`.zip`, `.tar*`)** | All 8 forms (`.zip`, `.tar`, `.tgz`, `.tbz2`, `.txz`, `.tar.gz`, `.tar.bz2`, `.tar.xz`): flat temp writes, zip-slip/symlink/hardlink blocking (`DF-ARCH-001`), bounded reads, max nesting depth `<= 2`, full inner registry scan; password-protected ZIP entries are explicitly skipped |
 | **Cross-Format Unicode & Obfuscation** | Unicode Tag smuggling, GlassWorm variation-selector clusters, Trojan Source Bidi overrides, anomalous zero-width clusters (preserving lone emoji ZWJ & Persian ZWNJ), Cyrillic/Greek homoglyphs, NFKC & fullwidth ASCII, EN/ZH/JA/KO heuristics, Base64/Hex/URL/ROT13/Spaced/Leetspeak/Morse |
+
+### Password-protected ZIP entries
+
+DocFence does not decrypt ZIP members or request passwords. It records encrypted
+members as NOT SCANNED in the scan notes and the JSON
+`metadata.skipped_encrypted_entries` list (nested members include their archive
+path), then continues with readable members. A mixed archive is PARTIALLY SCANNED:
+findings and sanitized text cover only the inspected entries. Directory scans
+count archives with encrypted entries under `skipped_files`, excluding them from
+`fully_scanned_files` even when some entries were inspected. ZIP-slip, symlink,
+size and nesting guards still apply. Unlock the relevant entries and scan again
+before relying on the contents; zero reported findings does not mean encrypted
+members were inspected. SARIF and the MCP directory summary focus on findings
+and do not expose these member-level scan notes or full skip metadata. Use
+`scan --json`, `scan-dir --json`, or the SDK scan reports to inspect coverage.
 
 ## Empirical Evaluation (Reproducible Ablation)
 

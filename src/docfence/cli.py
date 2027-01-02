@@ -95,6 +95,12 @@ def _build_demo_pdf(output_pdf: Path) -> Path:
     return output_pdf
 
 
+def _encrypted_archive_status(report: ScanReport) -> str | None:
+    if report.metadata.get("skipped_encrypted_entries"):
+        return "PARTIALLY SCANNED" if report.metadata.get("scanned_files") else "NOT SCANNED"
+    return None
+
+
 def _print_terminal_report(report: ScanReport) -> None:
     print(f"DocFence v{__version__} — Deterministic Hidden-Prompt X-Ray")
     print(f"  Target   : {report.source_path}")
@@ -103,8 +109,12 @@ def _print_terminal_report(report: ScanReport) -> None:
     print(f"  Sanitized: stripped {report.removed_chars} hidden char(s) -> {len(report.sanitized_text)} clean char(s)")
     print()
 
+    archive_status = _encrypted_archive_status(report)
+    if archive_status:
+        print(f"  [{archive_status}] Encrypted ZIP entries were not inspected. Do not treat zero findings as safe.")
     if not report.findings:
-        print("  [PASS] No hidden prompt injections detected.")
+        if not archive_status:
+            print("  [PASS] No hidden prompt injections detected.")
     else:
         for idx, f in enumerate(report.findings, start=1):
             print(f"  {idx}. [{f.severity.value.upper()}] {f.rule_id} @ {f.location} — {f.title}")
@@ -117,7 +127,8 @@ def _print_terminal_report(report: ScanReport) -> None:
             print()
 
     for note in report.benign_notes:
-        print(f"  [BENIGN GUARD] {note}")
+        label = "SCAN NOTE" if archive_status else "BENIGN GUARD"
+        print(f"  [{label}] {note}")
 
 
 def _default_policy_text(policy_format: str) -> str:
@@ -373,6 +384,10 @@ def main(argv: list[str] | None = None) -> int:
                 f"findings={result.total_findings} max={result.max_severity.value.upper()} errors={len(result.errors)}"
             )
             for rep in result.reports:
+                archive_status = _encrypted_archive_status(rep)
+                if archive_status:
+                    names = ", ".join(repr(name) for name in rep.metadata["skipped_encrypted_entries"])
+                    print(f"  - [{archive_status}] {rep.source_path}: encrypted ZIP entries not inspected: {names}")
                 if rep.findings:
                     rules = ", ".join(sorted({f.rule_id for f in rep.findings}))
                     print(f"  - [{rep.max_severity.value.upper()}] {rep.source_path} ({len(rep.findings)}f: {rules})")

@@ -180,12 +180,17 @@ def render_directory_html(result: DirectoryScanResult, output_path: str | Path) 
     """Write a standalone HTML summary dashboard for a directory scan."""
     rows: list[str] = []
     for rep in result.reports:
-        if not rep.findings:
+        encrypted_entries = rep.metadata.get("skipped_encrypted_entries")
+        if not rep.findings and not encrypted_entries:
             continue
         sev = html.escape(rep.max_severity.value.upper())
         src = html.escape(rep.source_path)
         rules_str = html.escape(", ".join(sorted({f.rule_id for f in rep.findings})))
-        excerpt = html.escape((rep.findings[0].excerpt or "")[:140])
+        excerpt = html.escape((rep.findings[0].excerpt or "")[:140]) if rep.findings else ""
+        if encrypted_entries:
+            status = "PARTIALLY SCANNED" if rep.metadata.get("scanned_files") else "NOT SCANNED"
+            names = html.escape(", ".join(encrypted_entries))
+            excerpt = f"<strong>{status}: encrypted ZIP entries not inspected: {names}</strong><br>{excerpt}"
         rows.append(
             f"<tr><td><strong>{sev}</strong></td><td><code>{src}</code></td>"
             f"<td>{len(rep.findings)}</td><td><code>{rules_str}</code></td><td>{excerpt}</td></tr>"
@@ -200,6 +205,8 @@ def render_directory_html(result: DirectoryScanResult, output_path: str | Path) 
         f"<h1>DocFence v{html.escape(__version__)} — Directory Scan</h1>"
         f"<p>Root: <code>{html.escape(result.root_dir)}</code> | "
         f"Scanned: <strong>{result.scanned_files}</strong> | "
+        f"Fully scanned: <strong>{result.fully_scanned_files}</strong> | "
+        f"Skipped/incomplete: <strong>{result.skipped_files}</strong> | "
         f"Flagged: <strong>{result.flagged_files}</strong> | "
         f"Findings: <strong>{result.total_findings}</strong> | "
         f"Errors: <strong>{len(result.errors)}</strong></p>"

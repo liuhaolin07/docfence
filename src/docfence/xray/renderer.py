@@ -172,19 +172,29 @@ def render_html_report(
     rows: list[str] = []
     for f in report.findings:
         rows.append(_render_finding_row(f))
-    findings_html = (
-        "\n".join(rows)
-        if rows
-        else '<tr><td colspan="5" style="text-align:center;color:#4ade80;">No hidden prompt injections detected.</td></tr>'
-    )
+    encrypted_entries = report.metadata.get("skipped_encrypted_entries")
+    archive_warning = ""
+    empty_findings = '<tr><td colspan="5" style="text-align:center;color:#4ade80;">No hidden prompt injections detected.</td></tr>'
+    if encrypted_entries:
+        status = "PARTIALLY SCANNED" if report.metadata.get("scanned_files") else "NOT SCANNED"
+        archive_warning = (
+            f'<p style="color:#fde68a;">{status}: encrypted ZIP entries were not inspected. '
+            'Do not treat zero findings as safe.</p>'
+        )
+        empty_findings = '<tr><td colspan="5" style="color:#fde68a;">No findings reported; encrypted entries were not inspected.</td></tr>'
+    findings_html = "\n".join(rows) if rows else empty_findings
 
     benign_html = "".join(f"<li>{html.escape(note)}</li>" for note in report.benign_notes)
+    benign_heading = "Scan Notes" if encrypted_entries else "Benign Guard Notes"
     benign_section = (
-        f'<section class="card"><h2>Benign Guard Notes</h2><ul>{benign_html}</ul></section>'
+        f'<section class="card"><h2>{benign_heading}</h2><ul>{benign_html}</ul></section>'
         if benign_html
         else ""
     )
 
+    clean_heading = (
+        "Sanitized Text from Inspected Entries" if encrypted_entries else "Sanitized Safe Text (Ready for LLM / RAG)"
+    )
     page_html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -216,6 +226,7 @@ def render_html_report(
     <section class="card">
       <h1>DocFence Security X-Ray Report</h1>
       <p>Target: <code>{html.escape(report.source_path)}</code> · Format: <strong>{html.escape(report.format_name.upper())}</strong> · Pages: {report.page_count}</p>
+      {archive_warning}
       <div class="metrics">
         <div class="metric"><div class="label">Max Severity</div><div class="val"><span class="badge {report.max_severity.value}">{report.max_severity.value}</span></div></div>
         <div class="metric"><div class="label">Findings</div><div class="val">{len(report.findings)}</div></div>
@@ -233,7 +244,7 @@ def render_html_report(
     </section>
     {benign_section}
     <section class="card">
-      <h2>Sanitized Safe Text (Ready for LLM / RAG)</h2>
+      <h2>{clean_heading}</h2>
       <pre>{html.escape(report.sanitized_text)}</pre>
     </section>
   </div>

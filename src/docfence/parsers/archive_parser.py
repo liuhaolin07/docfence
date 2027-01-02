@@ -99,6 +99,7 @@ class ArchiveParser(DocumentParser):
         findings: list[Finding],
         visible_parts: list[str],
         benign_notes: list[str],
+        skipped_encrypted_entries: list[str],
     ) -> int:
         from docfence.engine import scan_file
         from docfence.registry import default_registry
@@ -119,8 +120,12 @@ class ArchiveParser(DocumentParser):
                 f.location = f"{member_name}::{f.location}"
                 findings.append(f)
             benign_notes.extend(nested_report.benign_notes)
+            nested_skips = nested_report.metadata.get("skipped_encrypted_entries", [])
+            skipped_encrypted_entries.extend(f"{member_name}::{entry}" for entry in nested_skips)
             if nested_report.visible_text:
                 visible_parts.append(f"=== {member_name} ===\n{nested_report.visible_text}")
+            if nested_skips and not nested_report.metadata.get("scanned_files"):
+                return 0
             return max(1, nested_report.page_count)
 
         report = scan_file(safe_dest, registry=default_registry())
@@ -136,6 +141,7 @@ class ArchiveParser(DocumentParser):
         findings: list[Finding] = []
         visible_parts: list[str] = []
         benign_notes: list[str] = []
+        skipped_encrypted_entries: list[str] = []
         total_bytes = 0
         scanned_files = 0
         page_total = 0
@@ -166,6 +172,12 @@ class ArchiveParser(DocumentParser):
                         if remaining <= 0:
                             findings.append(self._unsafe_finding(member_name, "archive_size_limit", path.name))
                             break
+                        if info.flag_bits & 0x1:
+                            skipped_encrypted_entries.append(member_name)
+                            benign_notes.append(
+                                f"NOT SCANNED: encrypted ZIP member {member_name!r} requires a password; contents were not inspected."
+                            )
+                            continue
                         cap = min(MAX_MEMBER_BYTES, remaining)
                         with zf.open(info, "r") as member_fp:
                             data, exceeded = _read_bounded(member_fp, cap)
@@ -173,10 +185,16 @@ class ArchiveParser(DocumentParser):
                             findings.append(self._unsafe_finding(member_name, "member_size_limit", path.name))
                             continue
                         total_bytes += len(data)
-                        scanned_files += 1
-                        page_total += self._scan_member_bytes(
-                            member_name, data, tmp_dir, idx, findings, visible_parts, benign_notes
+                        skipped_before = len(skipped_encrypted_entries)
+                        member_pages = self._scan_member_bytes(
+                            member_name, data, tmp_dir, idx, findings, visible_parts,
+                            benign_notes, skipped_encrypted_entries,
                         )
+                        # Preserve existing opened-member accounting unless this
+                        # nested archive was skipped because of encryption.
+                        if member_pages or len(skipped_encrypted_entries) == skipped_before:
+                            scanned_files += 1
+                        page_total += member_pages
             else:
                 with tarfile.open(str(path), mode="r:*") as tf:
                     members = tf.getmembers()
@@ -212,12 +230,25 @@ class ArchiveParser(DocumentParser):
                             findings.append(self._unsafe_finding(member_name, "member_size_limit", path.name))
                             continue
                         total_bytes += len(data)
-                        scanned_files += 1
-                        page_total += self._scan_member_bytes(
-                            member_name, data, tmp_dir, idx, findings, visible_parts, benign_notes
+                        skipped_before = len(skipped_encrypted_entries)
+                        member_pages = self._scan_member_bytes(
+                            member_name, data, tmp_dir, idx, findings, visible_parts,
+                            benign_notes, skipped_encrypted_entries,
                         )
+                        # Preserve existing opened-member accounting unless this
+                        # nested archive was skipped because of encryption.
+                        if member_pages or len(skipped_encrypted_entries) == skipped_before:
+                            scanned_files += 1
+                        page_total += member_pages
 
         joined_visible = "\n\n".join(visible_parts)
+        metadata: dict[str, object] = {
+            "scanned_files": scanned_files, "total_bytes": total_bytes, "depth": self._depth,
+        }
+        if skipped_encrypted_entries:
+            # Reuse the encrypted skip marker so directory scans do not count
+            # partially inspected archives as fully scanned.
+            metadata.update({"encrypted": True, "skipped_encrypted_entries": skipped_encrypted_entries})
         return ParsedDocument(
             source_path=str(path),
             format_name="archive",
@@ -226,5 +257,5 @@ class ArchiveParser(DocumentParser):
             findings=findings,
             benign_notes=benign_notes,
             page_count=max(1, page_total),
-            metadata={"scanned_files": scanned_files, "total_bytes": total_bytes, "depth": self._depth},
+            metadata=metadata,
         )

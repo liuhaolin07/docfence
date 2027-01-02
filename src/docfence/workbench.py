@@ -321,6 +321,8 @@ def build_ui_payload(path: Path, display_name: str, dpi: int = 115) -> dict[str,
     raw_len = len(parsed.raw_text)
     clean_len = len(report.sanitized_text)
     diff_truncated = raw_len > MAX_DIFF_CHARS or clean_len > MAX_DIFF_CHARS
+    if report.metadata.get("skipped_encrypted_entries") and report.metadata.get("scanned_files"):
+        scan_status = "partially_scanned"
 
     pages = (
         _render_pdf_pages_for_ui(path, report, dpi=dpi)
