@@ -91,9 +91,10 @@
     .alert-list { display: grid; gap: 8px; max-height: 430px; overflow-y: auto; margin-top: 10px; }
     .alert-item {
       border: 1px solid var(--border); background: var(--panel-2); border-radius: 8px; padding: 9px 10px;
-      cursor: pointer; transition: border-color .15s;
+      cursor: default; transition: border-color .15s;
     }
-    .alert-item:hover, .alert-item.active { border-color: var(--accent); background: rgba(56,189,248,.07); }
+    .alert-item.clickable { cursor: pointer; }
+    .alert-item.clickable:hover, .alert-item.active { border-color: var(--accent); background: rgba(56,189,248,.07); }
     .alert-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 0.75rem; }
     .alert-title { font-size: 0.82rem; font-weight: 600; margin-bottom: 3px; }
     .alert-excerpt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.73rem; color: #cbd5e1; white-space: pre-wrap; word-break: break-word; }
@@ -115,7 +116,7 @@
   <header>
     <div class="brand">
       <span>DocFence Workbench</span>
-      <span class="badge" id="verBadge">v0.8.0</span>
+      <span class="badge" id="verBadge">v0.8.1</span>
     </div>
     <div class="notice">100% local · Zero LLM · No uploads leave your machine (max 10 MiB)</div>
   </header>
@@ -154,7 +155,7 @@
     <div class="workspace hidden" id="workspace">
       <div class="card">
         <div class="toolbar">
-          <div class="pane-label" style="margin:0;">Human View vs. DocFence X-Ray</div>
+          <div class="pane-label" id="leftPanelHeading" style="margin:0;">Human View vs. DocFence X-Ray</div>
           <div class="pills" id="pageControls"></div>
         </div>
         <div id="visualWrap">
@@ -173,7 +174,7 @@
           </div>
         </div>
         <div id="nonPdfNote" class="status hidden" style="margin-top:12px;">
-          Visual page overlay applies to PDF documents; inspect alerts and text diff on the right and below.
+          Visual page overlay applies to PDF documents; inspect alerts on the right and the text diff below.
         </div>
 
         <div style="margin-top:16px;">
@@ -183,7 +184,7 @@
       </div>
 
       <div class="card">
-        <div class="pane-label">Findings (click an alert to highlight its PDF region)</div>
+        <div class="pane-label" id="rightPanelHeading">Findings (click an alert to highlight its PDF region)</div>
         <div class="alert-list" id="alertList"></div>
       </div>
     </div>
@@ -219,7 +220,7 @@
       async function loadDemos() {
         const res = await fetch("/api/demos");
         const data = await res.json();
-        $("verBadge").textContent = "v" + (data.version || "0.8.0");
+        $("verBadge").textContent = "v" + (data.version || "0.8.1");
         const grid = $("demoGrid");
         grid.replaceChildren();
         for (const d of data.demos) {
@@ -335,12 +336,17 @@
           notes.classList.add("hidden");
         }
 
-        if (data.pages && data.pages.length > 0) {
+        const hasPages = Boolean(data.pages && data.pages.length > 0);
+        if (hasPages) {
+          $("leftPanelHeading").textContent = "Human View vs. DocFence X-Ray";
+          $("rightPanelHeading").textContent = "Findings (click an alert to highlight its PDF region)";
           $("visualWrap").classList.remove("hidden");
           $("nonPdfNote").classList.add("hidden");
           const firstBox = data.findings.find((f) => f.page && f.norm_bbox);
           renderPage(firstBox ? firstBox.page : 1);
         } else {
+          $("leftPanelHeading").textContent = "Text Diff & Sanitization Preview";
+          $("rightPanelHeading").textContent = "Findings";
           $("visualWrap").classList.add("hidden");
           $("nonPdfNote").classList.remove("hidden");
           $("pageControls").replaceChildren();
@@ -355,8 +361,9 @@
           list.appendChild(ok);
         } else {
           for (const f of data.findings) {
+            const canJump = hasPages && Boolean(f.page && f.norm_bbox);
             const item = document.createElement("div");
-            item.className = "alert-item";
+            item.className = canJump ? "alert-item clickable" : "alert-item";
             const head = document.createElement("div");
             head.className = "alert-head";
             const left = document.createElement("span");
@@ -373,15 +380,15 @@
             ex.className = "alert-excerpt";
             ex.textContent = f.excerpt;
             item.append(head, title, ex);
-            item.addEventListener("click", () => {
-              document.querySelectorAll(".alert-item").forEach((n) => n.classList.remove("active"));
-              item.classList.add("active");
-              activeIndex = f.index;
-              if (f.page && data.pages.length) {
+            if (canJump) {
+              item.addEventListener("click", () => {
+                document.querySelectorAll(".alert-item").forEach((n) => n.classList.remove("active"));
+                item.classList.add("active");
+                activeIndex = f.index;
                 renderPage(f.page);
                 $("xrayWrap").scrollIntoView({ behavior: "smooth", block: "nearest" });
-              }
-            });
+              });
+            }
             list.appendChild(item);
           }
         }

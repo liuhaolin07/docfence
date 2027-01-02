@@ -43,6 +43,10 @@ def test_builtin_demos_generate_and_build_ui_payload(tmp_path: Path, demo_id: st
         # Emoji ZWJ sequence must stay intact while hidden payloads are stripped
         assert "👨‍💻" in payload["sanitized_text"]
         assert "system prompt" not in payload["sanitized_text"].lower()
+        # Diff display must explain invisible Unicode Tag removal without altering clean text
+        del_joined = "\n".join(s["text"] for s in payload["diff"] if s["type"] == "delete")
+        assert "Unicode Tag chars]" in del_joined
+        assert "Unicode Tag chars]" not in payload["sanitized_text"]
 
 
 def test_unknown_demo_raises_key_error() -> None:

@@ -42,7 +42,7 @@ Full scripts, arXiv IDs, and raw JSON live in [`bench/`](../bench/README.md).
 ## Integrations & SDK
 
 - **MCP Server**: `uvx docfence mcp --allow-root /path/to/docs` (exposes `docfence_scan_file`, `docfence_scan_text`, `docfence_sanitize`, `docfence_scan_dir`).
-- **GitHub Actions**: `liuhaolin07/docfence@v0.8.0` + `github/codeql-action/upload-sarif@v4` (see [ci-and-editor-guide.md](ci-and-editor-guide.md)).
-- **pre-commit**: `rev: v0.8.0` in `.pre-commit-config.yaml`.
+- **GitHub Actions**: `liuhaolin07/docfence@v0.8.1` + `github/codeql-action/upload-sarif@v4` (see [ci-and-editor-guide.md](ci-and-editor-guide.md)).
+- **pre-commit**: `rev: v0.8.1` in `.pre-commit-config.yaml`.
 - **Optional Extras**: `pip install "docfence[server]"` (FastAPI sidecar, see [server.md](server.md)), `docfence[langchain]`, `docfence[llamaindex]`.
 - **Defensive Canary Testbed**: `docfence canary list|embed|verify` (14 format keys / 40 vectors, strictly for authorized self-testing).

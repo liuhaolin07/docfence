@@ -3,6 +3,14 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.8.1] - 2027-01-02
+
+### Improved
+- **Workbench non-PDF UX polish (`docfence ui`)** (`src/docfence/workbench.py`, `src/docfence/ui.html`):
+  - Annotated stripped invisible Unicode Tag, Bidi control, and anomalous zero-width cluster runs with inline display-only placeholders (e.g. `[52 Unicode Tag chars]`) in the diff view without altering `sanitized_text` or downloaded clean output; legitimate emoji ZWJ and Persian/Indic ZWNJ remain untouched.
+  - Dynamically switched panel headings and alert-card clickability when scanning non-PDF documents (showing `Text Diff & Sanitization Preview` / `Findings` instead of PDF-specific X-Ray wording and removing misleading pointer cursor on non-clickable cards).
+- **README hero screenshot**: added `docs/assets/workbench_demo.png` showing the live `docfence ui` Resume PDF dual-pane X-Ray comparison, highlighted bounding box, and sanitized text diff.
+
 ## [0.8.0] - 2027-01-02
 
 ### Added
