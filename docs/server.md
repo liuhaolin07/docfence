@@ -44,3 +44,20 @@ curl -F file=@document.pdf "http://127.0.0.1:8000/scan?output=sarif"
   scan, including on error.
 - Bind to localhost or put the service behind your own auth/reverse proxy;
   it intentionally ships without authentication.
+
+## Container deployment (Docker / Compose)
+
+A hardened, non-root example container definition lives at
+[`docker/Dockerfile`](../docker/Dockerfile), paired with
+[`docker/docker-compose.example.yml`](../docker/docker-compose.example.yml):
+
+```bash
+docker compose -f docker/docker-compose.example.yml up --build
+```
+
+The container listens on `0.0.0.0:8000` inside the isolated network namespace,
+runs as non-root user `docfence` (UID `10001`), checks `/healthz`, and the
+Compose example binds the host port strictly to `127.0.0.1:8000:8000` with a
+read-only root filesystem (`/tmp` mounted `noexec,nosuid`) and dropped Linux
+capabilities. Always front the sidecar with an authenticated TLS reverse proxy
+before exposing it outside localhost.

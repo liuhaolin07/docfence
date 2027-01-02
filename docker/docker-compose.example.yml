@@ -1,0 +1,23 @@
+# Example Docker Compose configuration for the DocFence HTTP sidecar & Workbench.
+#
+# SECURITY NOTE:
+# `docfence[server]` intentionally ships without authentication.
+# This example binds strictly to loopback (`127.0.0.1:8000:8000`) for local or
+# co-located sidecar use. If exposing beyond localhost, place it behind a
+# reverse proxy with authentication, TLS, and request rate limiting.
+
+services:
+  docfence:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
