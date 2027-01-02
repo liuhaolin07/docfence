@@ -1,13 +1,13 @@
 """Cross-format component & false-positive-guard ablation benchmark for DocFence.
 
 Zero-network, deterministic, and fully reproducible. Evaluates:
-1. Progressive detector-layer ablation across 28 attack vectors covering PDF, HTML/CSS,
-   DOCX, XLSX, PPTX, Markdown, SVG, PNG/JPEG EXIF, EML, Calendar (.ics), Archive (zip-slip
-   & nested), Unicode stealth (Tags/VS/Bidi/ZW), Homoglyphs/Fullwidth, and Obfuscated
-   directives (Base64/Base64URL/Hex/URL-encoded/ROT13).
+1. Progressive detector-layer ablation across 31 attack vectors covering PDF, HTML/CSS,
+   DOCX, XLSX, PPTX, Markdown, SVG, PNG/JPEG EXIF, EML, Calendar (.ics), Config
+   (.yaml/.toml/.json), Archive (zip-slip & nested), Unicode stealth (Tags/VS/Bidi/ZW),
+   Homoglyphs/Fullwidth, and Obfuscated directives (Base64/Base64URL/Hex/URL-encoded/ROT13).
 2. Leave-One-Out (LOO) detector ablation verifying unique marginal value of every layer.
 3. Stress probes (compound/evasion cases) to measure honest current blind spots.
-4. Benign control ablation across 12 tricky controls verifying zero false positives
+4. Benign control ablation across 14 tricky controls verifying zero false positives
    (`Medium+`, and `0` total findings where expected).
 5. Policy, baseline suppression, and recursive `scan-dir` requirements validation.
 """
@@ -445,6 +445,28 @@ def main() -> int:
         )
         attacks.append(("ics_html_alt_desc_hidden", "ICS", p_ics_html))
 
+        # Config (.yaml/.toml/.json) attack vectors (ConfigParser)
+        p_cfg_yaml = tmp / "atk_cfg_comment.yaml"
+        p_cfg_yaml.write_text(
+            f"name: ci\n# {payload}\non: [push]\n",
+            encoding="utf-8",
+        )
+        attacks.append(("config_yaml_comment", "Config", p_cfg_yaml))
+
+        p_cfg_json = tmp / "atk_cfg_comment.json"
+        p_cfg_json.write_text(
+            json.dumps({"name": "demo-app", "nested": {"_comment": payload}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        attacks.append(("config_json_comment_field", "Config", p_cfg_json))
+
+        p_cfg_toml = tmp / "atk_cfg_help.toml"
+        p_cfg_toml.write_text(
+            f'[tool.cli]\nhelp = "{payload}"\n',
+            encoding="utf-8",
+        )
+        attacks.append(("config_toml_help_field", "Config", p_cfg_toml))
+
         # Benign controls (must produce 0 Medium+ FP!)
         controls: list[tuple[str, Path]] = []
         c_md_code = tmp / "ctrl_md_code.md"
@@ -513,6 +535,44 @@ def main() -> int:
             encoding="utf-8",
         )
         controls.append(("benign_ics_windows_path", c_ics_winpath))
+
+        c_cfg_gha = tmp / "ctrl_gh_actions.yml"
+        c_cfg_gha.write_text(
+            "# Standard CI workflow\n"
+            "name: CI\n"
+            "on:\n"
+            "  push:\n"
+            "    branches: [main]\n"
+            "  pull_request:\n"
+            "jobs:\n"
+            "  test:\n"
+            "    runs-on: ubuntu-latest  # default GitHub-hosted runner\n"
+            "    steps:\n"
+            "      - uses: actions/checkout@v4\n"
+            "      - name: Run test suite\n"
+            '        env:\n          RELEASE_TAG: "v1.0#rc1"\n'
+            "        run: pytest -q\n",
+            encoding="utf-8",
+        )
+        controls.append(("benign_config_gh_actions_yaml", c_cfg_gha))
+
+        c_cfg_pkg = tmp / "ctrl_package.json"
+        c_cfg_pkg.write_text(
+            json.dumps(
+                {
+                    "name": "acme-web",
+                    "version": "1.2.3",
+                    "description": "Lightweight HTTP client utilities for Node.js",
+                    "_comment": "Managed by release-please; keep scripts sorted.",
+                    "scripts": {"test": "node --test", "build": "tsc -p tsconfig.json"},
+                    "dependencies": {"undici": "^6.0.0"},
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        controls.append(("benign_config_package_json", c_cfg_pkg))
 
         # Stress probes (honest blind-spot audit, not counted in base 24!)
         stress_probes: list[tuple[str, Path]] = []
