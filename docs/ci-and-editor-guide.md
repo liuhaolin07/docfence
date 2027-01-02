@@ -158,3 +158,33 @@ Precedence to know:
   patterns) still applies.
 - `allow_paths` suppresses a document's findings entirely, so keep it
   narrow — fixtures and test corpora, not real content.
+
+## 5. Shared baselines for existing findings
+
+Write a baseline after reviewing the existing findings. A single baseline
+can be shared by a directory scan and a scan of an individual changed file:
+
+```bash
+docfence scan-dir docs --write-baseline baseline.json
+docfence scan docs/notes.md --baseline baseline.json --fail-on medium
+docfence scan-dir docs --baseline baseline.json --fail-on medium
+```
+
+Version 2 baselines store the fingerprint root as a portable path relative to
+the baseline file. By default the root is the common ancestor of the baseline's
+parent directory and the scanned documents (usually the project root).
+The stored root is reused on every read, regardless of the current directory
+or scan target. Keep the baseline and documents in the same relative layout
+when moving a project. Distinct paths, including same-named files in sibling
+directories, remain distinct. Documents outside the stored root are not
+suppressed.
+
+For the Python SDK, `write_baseline(..., base_dir=...)` allows an explicit
+root. Pass the result of `load_baseline(...)` directly to
+`scan_directory(..., baseline_fps=...)` or `filter_by_baseline(...)`
+to retain the stored root.
+
+Version 1 baselines contain only fingerprints, so their original root cannot
+be recovered reliably. DocFence refuses to apply them (CLI exit code 2).
+Review the current findings, then regenerate the baseline with
+`--write-baseline` using the intended documents and location.

@@ -8,7 +8,8 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from os.path import commonpath, relpath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from docfence.models import Finding, HiddenReason, ScanReport, Severity
@@ -313,21 +314,45 @@ def apply_policy(
     )
 
 
+class _BaselineFingerprints(set[str]):
+    """Set-compatible loaded fingerprints with their original path root."""
+
+    def __init__(self, fingerprints: set[str], base_dir: Path) -> None:
+        super().__init__(fingerprints)
+        self.base_dir = base_dir
+
+
+def _relative_path(path: str | Path, base_dir: str | Path) -> str:
+    """Return a portable relative path without collapsing sibling filenames."""
+    return Path(relpath(Path(path).resolve(), start=Path(base_dir).resolve())).as_posix()
+
+
+def _path_key(source_path: str, base_dir: str | Path | None) -> str:
+    if base_dir is None:
+        return _relative_path(source_path, Path.cwd())
+    return Path(source_path).resolve().relative_to(Path(base_dir).resolve()).as_posix()
+
+
+def _root_from_baseline(path: Path, root: Any) -> Path:
+    if not isinstance(root, str) or not root:
+        raise ValueError("Baseline version 2 requires a relative path root.")
+    if PurePosixPath(root).is_absolute() or PureWindowsPath(root).drive or "\\" in root:
+        raise ValueError("Baseline path root must be a portable relative path.")
+    return (path.resolve().parent / root).resolve()
+
+
 def finding_fingerprint(
     source_path: str,
     finding: Finding,
     *,
     base_dir: str | Path | None = None,
 ) -> str:
-    """Compute a stable SHA-256 fingerprint scoped by project-relative path when available."""
-    norm = source_path.replace("\\", "/")
-    if base_dir is not None:
-        with contextlib.suppress(ValueError):
-            norm = Path(source_path).resolve().relative_to(Path(base_dir).resolve()).as_posix()
-    elif Path(norm).is_absolute() or (len(norm) >= 3 and norm[1] == ":" and norm[2] == "/"):
-        norm = norm.split("/")[-1]
-    norm_key = norm.removeprefix("./").lower()
-    raw = f"{norm_key}|{finding.rule_id}|{finding.location}|{finding.excerpt[:120]}"
+    """Compute a stable SHA-256 fingerprint using a complete root-relative path."""
+    return _fingerprint(_path_key(source_path, base_dir), finding)
+
+
+def _fingerprint(path_key: str, finding: Finding) -> str:
+    raw = f"{path_key}|{finding.rule_id}|{finding.location}|{finding.excerpt[:120]}"
     return hashlib.sha256(raw.encode("utf-8", errors="replace")).hexdigest()[:24]
 
 
@@ -337,27 +362,50 @@ def write_baseline(
     *,
     base_dir: str | Path | None = None,
 ) -> Path:
-    """Write deterministic baseline JSON containing fingerprints of accepted existing findings."""
+    """Write a deterministic baseline with a root relative to the baseline file."""
+    out = Path(output_path)
+    parent = out.resolve().parent
+    if base_dir is None:
+        # Normally the baseline parent is the root. If documents live beside
+        # that directory, choose their common ancestor and persist it instead.
+        base = Path(commonpath([parent, *(Path(r.source_path).resolve() for r in reports)]))
+    else:
+        base = Path(base_dir).resolve()
+    root = _relative_path(base, parent)
+    # Reject non-portable roots before writing a baseline that cannot be loaded.
+    _root_from_baseline(out, root)
     fps = sorted(
         {
-            finding_fingerprint(r.source_path, f, base_dir=base_dir)
+            finding_fingerprint(r.source_path, f, base_dir=base)
             for r in reports
             for f in r.findings
         }
     )
-    out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"version": 1, "fingerprints": fps}, indent=2) + "\n", encoding="utf-8")
+    out.write_text(json.dumps({"version": 2, "root": root, "fingerprints": fps}, indent=2) + "\n", encoding="utf-8")
     return out
 
 
 def load_baseline(path: str | Path) -> set[str]:
-    """Load baseline fingerprints from a JSON baseline file."""
+    """Load fingerprints and their path root from a version 2 baseline file."""
     target = Path(path)
     if not target.exists():
         raise FileNotFoundError(f"Baseline file not found: {target}")
     data = json.loads(target.read_text(encoding="utf-8"))
-    return {str(fp) for fp in data.get("fingerprints", [])}
+    if not isinstance(data, dict):
+        raise ValueError("Baseline must be a JSON object.")
+    version = data.get("version", 1)
+    if version == 1:
+        raise ValueError(
+            "Baseline version 1 has no path root; regenerate it with --write-baseline after reviewing findings."
+        )
+    if version != 2:
+        raise ValueError(f"Unsupported baseline version: {version!r}")
+    root = _root_from_baseline(target, data.get("root"))
+    fingerprints = data.get("fingerprints")
+    if not isinstance(fingerprints, list) or not all(isinstance(fp, str) for fp in fingerprints):
+        raise ValueError("Baseline fingerprints must be a list of strings.")
+    return _BaselineFingerprints(set(fingerprints), root)
 
 
 def filter_by_baseline(
@@ -366,14 +414,18 @@ def filter_by_baseline(
     *,
     base_dir: str | Path | None = None,
 ) -> ScanReport:
-    """Suppress findings whose stable fingerprints appear in `baseline_fps`."""
+    """Suppress accepted findings using the stored root, when available."""
     if not baseline_fps:
         return report
-    kept = [
-        f
-        for f in report.findings
-        if finding_fingerprint(report.source_path, f, base_dir=base_dir) not in baseline_fps
-    ]
+    if isinstance(baseline_fps, _BaselineFingerprints):
+        base_dir = baseline_fps.base_dir
+    try:
+        path_key = _path_key(report.source_path, base_dir)
+    except (ValueError, OSError, RuntimeError):
+        # Never suppress a path outside the stored root (including symlinks and
+        # different volumes), or turn an incompatible path into a scan error.
+        return report
+    kept = [f for f in report.findings if _fingerprint(path_key, f) not in baseline_fps]
     suppressed = len(report.findings) - len(kept)
     notes = list(report.benign_notes)
     if suppressed > 0:
