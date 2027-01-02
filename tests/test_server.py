@@ -79,3 +79,41 @@ def test_workbench_ui_and_demo_endpoints() -> None:
     )
     assert upload.status_code == 200
     assert "system prompt" not in upload.json()["sanitized_text"].lower()
+
+
+def test_tar_gz_compound_suffix_and_sanitized_export_name() -> None:
+    import io
+    import tarfile
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        payload = f"<p>Visible</p><span style='display:none'>{PAYLOAD}</span>".encode()
+        info = tarfile.TarInfo("nested/note.html")
+        info.size = len(payload)
+        tf.addfile(info, io.BytesIO(payload))
+
+    client = _client()
+    res = client.post(
+        "/api/scan-ui",
+        files={"file": ("bundle.tar.gz", buf.getvalue(), "application/gzip")},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["format_name"] == "archive"
+    assert data["findings"]
+    assert data["downloads"]["report_json"]["source_path"] == "bundle.tar.gz"
+    assert (
+        data["downloads"]["sarif"]["runs"][0]["results"][0]["locations"][0]["physicalLocation"][
+            "artifactLocation"
+        ]["uri"]
+        == "bundle.tar.gz"
+    )
+    assert "bundle.tar.gz" in data["downloads"]["html_report"]
+
+    scan_res = client.post(
+        "/scan",
+        files={"file": ("../../evil/bundle.tar.gz", buf.getvalue(), "application/gzip")},
+    )
+    assert scan_res.status_code == 200
+    assert scan_res.json()["format_name"] == "archive"
+    assert scan_res.json()["source_path"] == "bundle.tar.gz"

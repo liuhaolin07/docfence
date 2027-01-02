@@ -65,6 +65,11 @@
     .sev-medium { color: #fef08a; border-color: #854d0e; background: rgba(234,179,8,.18); }
     .sev-low { color: #bfdbfe; border-color: #1e40af; background: rgba(59,130,246,.18); }
     .sev-info { color: #bbf7d0; border-color: #166534; background: rgba(34,197,94,.16); }
+    .status-warn { color: #fde68a; border-color: #b45309; background: rgba(245,158,11,.2); }
+    .warn-banner {
+      margin-top: 10px; padding: 9px 12px; border-radius: 8px; font-size: 0.8rem; line-height: 1.4;
+      background: rgba(245,158,11,.14); border: 1px solid #b45309; color: #fde68a;
+    }
     .btn {
       background: #0ea5e9; color: #082f49; border: none; border-radius: 6px; padding: 7px 12px;
       font-weight: 700; font-size: 0.78rem; cursor: pointer;
@@ -116,7 +121,7 @@
   <header>
     <div class="brand">
       <span>DocFence Workbench</span>
-      <span class="badge" id="verBadge">v0.8.1</span>
+      <span class="badge" id="verBadge">v0.8.2</span>
     </div>
     <div class="notice">100% local · Zero LLM · No uploads leave your machine (max 10 MiB)</div>
   </header>
@@ -150,6 +155,7 @@
         </div>
       </div>
       <div class="note-box hidden" id="benignNotes"></div>
+      <div class="warn-banner hidden" id="notScannedBanner"></div>
     </div>
 
     <div class="workspace hidden" id="workspace">
@@ -179,6 +185,7 @@
 
         <div style="margin-top:16px;">
           <div class="pane-label">Raw vs. Sanitized Text Diff (removed payloads highlighted)</div>
+          <div class="warn-banner hidden" id="truncBanner"></div>
           <div class="diff-box" id="diffBox"></div>
         </div>
       </div>
@@ -220,7 +227,7 @@
       async function loadDemos() {
         const res = await fetch("/api/demos");
         const data = await res.json();
-        $("verBadge").textContent = "v" + (data.version || "0.8.1");
+        $("verBadge").textContent = "v" + (data.version || "0.8.2");
         const grid = $("demoGrid");
         grid.replaceChildren();
         for (const d of data.demos) {
@@ -322,18 +329,43 @@
           sp.textContent = txt;
           pills.appendChild(sp);
         };
+        const isNotScanned = data.scan_status === "not_scanned";
         addPill(data.filename);
         addPill(`Format: ${data.format_name}`);
-        addPill(`Max: ${data.max_severity.toUpperCase()}`, sevClass(data.max_severity));
+        if (isNotScanned) {
+          addPill("NOT SCANNED — Encrypted PDF", "status-warn");
+        } else {
+          addPill(`Max: ${data.max_severity.toUpperCase()}`, sevClass(data.max_severity));
+        }
         addPill(`Findings: ${data.findings.length}`);
-        addPill(`Removed chars: ${data.removed_chars}`);
+        if (!isNotScanned) addPill(`Removed chars: ${data.removed_chars}`);
+        if (data.page_count > 0 && data.rendered_page_count > 0 && data.rendered_page_count < data.page_count) {
+          addPill(`Showing ${data.rendered_page_count} of ${data.page_count} pages (all alerted pages included)`);
+        }
+
+        const warnBanner = $("notScannedBanner");
+        if (isNotScanned) {
+          warnBanner.textContent = "NOT SCANNED: This PDF is encrypted or password-protected. Text layers were NOT inspected — do not treat zero findings as safe. Unlock the PDF before scanning.";
+          warnBanner.classList.remove("hidden");
+        } else {
+          warnBanner.classList.add("hidden");
+        }
 
         const notes = $("benignNotes");
-        if (data.benign_notes && data.benign_notes.length) {
+        if (!isNotScanned && data.benign_notes && data.benign_notes.length) {
           notes.textContent = "Benign guards: " + data.benign_notes.join(" · ");
           notes.classList.remove("hidden");
         } else {
           notes.classList.add("hidden");
+        }
+
+        const truncBanner = $("truncBanner");
+        if (data.diff_truncated) {
+          const limit = (data.diff_limit_chars || 12000).toLocaleString();
+          truncBanner.textContent = `Preview truncated to first ${limit} characters (full document: ${(data.raw_text_length || 0).toLocaleString()} raw / ${(data.sanitized_text_length || 0).toLocaleString()} clean chars). Use "Download Clean .txt" for complete sanitized output.`;
+          truncBanner.classList.remove("hidden");
+        } else {
+          truncBanner.classList.add("hidden");
         }
 
         const hasPages = Boolean(data.pages && data.pages.length > 0);
@@ -357,7 +389,9 @@
         if (!data.findings.length) {
           const ok = document.createElement("div");
           ok.className = "status";
-          ok.textContent = "No hidden prompt injections detected.";
+          ok.textContent = isNotScanned
+            ? "Not scanned (encrypted PDF). Unlock the file before scanning."
+            : "No hidden prompt injections detected.";
           list.appendChild(ok);
         } else {
           for (const f of data.findings) {

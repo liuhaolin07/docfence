@@ -44,8 +44,8 @@ On **2,256 real public files** (`posquit0/Awesome-CV`, `karpathy/micrograd`, `pa
 | Integration | Command / Snippet |
 | --- | --- |
 | **MCP Server** (Claude / Cursor / Windsurf) | `uvx docfence mcp --allow-root /path/to/docs` |
-| **GitHub Action** | `uses: liuhaolin07/docfence@v0.8.1` |
-| **pre-commit** | `rev: v0.8.1` (see [CI guide](docs/ci-and-editor-guide.md)) |
+| **GitHub Action** | `uses: liuhaolin07/docfence@v0.8.2` |
+| **pre-commit** | `rev: v0.8.2` (see [CI guide](docs/ci-and-editor-guide.md)) |
 | **Local Visual Workbench** | `pip install "docfence[server]"` → `docfence ui` ([guide](docs/server.md)) |
 | **Python SDK** | `from docfence import scan_file, scan_text, scan_directory` |
 

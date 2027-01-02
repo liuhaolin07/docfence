@@ -48,6 +48,11 @@ def scan_text(
     return _finalize_parsed(parsed, reg)
 
 
+def scan_parsed(parsed: ParsedDocument, registry: PluginRegistry | None = None) -> ScanReport:
+    """Finalize an already-parsed document through cross-format detectors and sanitization."""
+    return _finalize_parsed(parsed, registry or default_registry())
+
+
 def _finalize_parsed(parsed: ParsedDocument, reg: PluginRegistry) -> ScanReport:
     findings = list(parsed.findings)
     for detector in reg.detectors:
