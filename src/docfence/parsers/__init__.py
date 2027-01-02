@@ -14,6 +14,7 @@ from docfence.parsers.ipynb_parser import IpynbParser
 from docfence.parsers.latex_parser import LatexParser
 from docfence.parsers.markdown_parser import MarkdownParser
 from docfence.parsers.mbox_parser import MboxParser
+from docfence.parsers.odt_parser import OdtParser
 from docfence.parsers.pdf_parser import PdfParser
 from docfence.parsers.pptx_parser import PptxParser
 from docfence.parsers.rtf_parser import RtfParser
@@ -36,6 +37,7 @@ __all__ = [
     "LatexParser",
     "MarkdownParser",
     "MboxParser",
+    "OdtParser",
     "PdfParser",
     "PptxParser",
     "RtfParser",

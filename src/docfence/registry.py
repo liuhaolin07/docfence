@@ -25,6 +25,7 @@ from docfence.parsers import (
     LatexParser,
     MarkdownParser,
     MboxParser,
+    OdtParser,
     PdfParser,
     PptxParser,
     RtfParser,
@@ -69,6 +70,7 @@ def default_registry() -> PluginRegistry:
     reg.register_parser(HtmlParser())
     reg.register_parser(DocxParser())
     reg.register_parser(XlsxParser())
+    reg.register_parser(OdtParser())
     reg.register_parser(EpubParser())
     reg.register_parser(IpynbParser())
     reg.register_parser(MboxParser())

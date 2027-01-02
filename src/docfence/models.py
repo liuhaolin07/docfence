@@ -67,6 +67,7 @@ class HiddenReason(str, Enum):
     XML_HIDDEN_METADATA = "xml_hidden_metadata"
     IPYNB_HIDDEN_METADATA = "ipynb_hidden_metadata"
     EPUB_HIDDEN_METADATA = "epub_hidden_metadata"
+    ODT_HIDDEN_TEXT = "odt_hidden_text"
     UNICODE_VARIATION_CLUSTER = "unicode_variation_cluster"
     UNICODE_BIDI_OVERRIDE = "unicode_bidi_override"
     UNICODE_TAG_SMUGGLING = "unicode_tag_smuggling"
