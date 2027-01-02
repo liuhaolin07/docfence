@@ -58,6 +58,7 @@ class HiddenReason(str, Enum):
     PPTX_COMMENT_OR_METADATA = "pptx_comment_or_metadata"
     MARKDOWN_HIDDEN_COMMENT = "markdown_hidden_comment"
     MARKDOWN_INVISIBLE_LINK_DEF = "markdown_invisible_link_def"
+    MARKUP_HIDDEN_COMMENT = "markup_hidden_comment"
     IMAGE_METADATA_INJECTION = "image_metadata_injection"
     SVG_HIDDEN_TEXT_OR_META = "svg_hidden_text_or_meta"
     EML_HIDDEN_PART_OR_HEADER = "eml_hidden_part_or_header"
