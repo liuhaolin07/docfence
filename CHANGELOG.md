@@ -3,13 +3,43 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
-## [Unreleased]
+## [0.7.0] - 2027-01-02
 
 ### Added
+- **9 new format parsers**:
+  - **Config / comment scanner** (`src/docfence/parsers/config_parser.py`): YAML/TOML/JSON hidden directive scanning with Python 3.10 fallback parity & nested inline-table support, contributed by `@rajatkolhapure` (`#59`, closes `#36`) and `@Sinchu-xD` (`#66`, closes `#62`).
+  - **CSV / TSV** (`csv_parser.py`, `DF-CSV-001`): formula, whitespace-padded, and long-tail cell directives (`#69`, closes `#48`).
+  - **LaTeX** (`latex_parser.py`, `DF-TEX-001`): `%` comments and invisible macros (`\phantom`, `\textcolor{white}`, `\fontsize{0}`, `\tiny`, `\iffalse`, `\pdfcomment`) (`#68`).
+  - **RTF** (`rtf_parser.py`, `DF-RTF-001`): hidden `\v`, tiny `\fs0`–`\fs2`, white color-table `\cfN`, and `\info` metadata (`#70`).
+  - **XML / RSS / Atom** (`xml_feed_parser.py`, `DF-XML-001`): comments, CDATA/HTML hidden tags, and XXE/DOCTYPE rejection (`#71`, closes `#61`).
+  - **Unix mailbox (`.mbox`)** (`mbox_parser.py`): multi-message scanning reusing `EmlParser` with Windows temp-file cleanup (`#72`, closes `#60`).
+  - **Jupyter Notebook (`.ipynb`)** (`ipynb_parser.py`, `DF-IPYNB-001`): notebook/cell metadata and HTML output scanning (`#73`).
+  - **EPUB** (`epub_parser.py`, `DF-EPUB-001`): XHTML/OPF metadata scanning with zip-slip and size guards (`#74`).
+  - **OpenDocument (`.odt` / `.ods`)** (`odt_parser.py`, `DF-ODT-001`): hidden style, annotation, and meta inspection with case-insensitive DTD/ENTITY guards (`#75`).
+  - **Embedded Office media recursion** (`image_svg_parser.py`, `docx`/`xlsx`/`pptx`): bounded scanning of embedded PNG/JPEG/WebP/SVG assets (`#88`, closes `#50`).
+- **Expanded detectors & multilingual heuristics**:
+  - **Japanese & Korean prompt-injection heuristics** (`payload_heuristics.py`, `#83`, closes `#40`).
+  - **Spaced-character, leetspeak, and Morse obfuscation checks** (`DF-OBF-005`/`006`/`007`, `#79`, closes `#41`).
+  - **Unicode NFKC normalization & CSS `content:` generated-content checks** (`DF-UNI-005`, `DF-HTML-004`, `#81`, closes `#49`).
+  - **Homoglyph URL & link-title/URI spoofing checks** (`DF-HTML-005`/`006`, `DF-MD-003`/`004`/`005`, `#82`, closes `#63`).
+- **CLI, MCP, Canary & optional ecosystem integrations**:
+  - **`docfence init`** (`cli.py`): scaffolds `.docfence.toml`/`.json` policy and optional baseline (`#77`, closes `#52`).
+  - **MCP `docfence_scan_dir`** (`mcp_server.py`): directory scanning with policy, baseline, and `--allow-root` sandboxing (`#80`, closes `#54`).
+  - **Canary expansion** (`canary.py`): adds `.xlsx`, `.pptx`, `.ics`, and `.zip` (now **14 format keys / 40 vectors**) (`#85`, closes `#53`).
+  - **Optional LangChain & LlamaIndex loaders** (`docfence[langchain]`, `docfence[llamaindex]`, `src/docfence/integrations/__init__.py`) (`#76`).
+  - **Optional FastAPI HTTP sidecar** (`docfence[server]`, `src/docfence/server.py`, `docs/server.md`) (`#78`, closes `#38`).
+- **Docs & evaluation suites**:
+  - GitHub PR/Issue comment scanner workflow recipe, contributed by `@Hongchen11` (`#58`, closes `#55`).
+  - Expanded `.github/PULL_REQUEST_TEMPLATE.md` (`#67`, closes `#65`).
+  - Chinese documentation (`docs/README_ZH.md`) and benign Chinese resume corpus (`#84`), complex-layout zero-FP corpus (`#86`), and benign enterprise Office dark-theme regression fixtures (`#87`, closes `#42`), all contributed by `@hcyinnn`.
+  - Expanded `.pre-commit-hooks.yaml` format coverage for all new v0.7 formats.
 
-- **CSV / TSV parser** (`src/docfence/parsers/csv_parser.py`): supports `.csv` / `.tsv`, reporting directive payloads in formula, whitespace-padded, and long-tail cells (`DF-CSV-001`).
-- **LaTeX parser** (`src/docfence/parsers/latex_parser.py`): supports `.tex`, reporting directive payloads in `%` comments and invisible macros (`DF-TEX-001`).
-- **RTF parser** (`src/docfence/parsers/rtf_parser.py`): supports `.rtf`, reporting directive payloads in hidden, tiny, white color-table, and info-metadata text (`DF-RTF-001`).
+### Fixed
+- **DOCX dark-shading white-text FP guard** (`src/docfence/parsers/docx_parser.py`): checks `w:shd w:fill` luminance on table cells, paragraphs, and runs so legitimate white text on dark fills (e.g. `#1F3864`) is not flagged `DF-DOCX-002` (while preserving `w:vanish` and tiny-font checks) (`#87`).
+- **PDF off-page deduplication & low-opacity math calibration** (`src/docfence/parsers/pdf_parser.py`): collapses contiguous repeated benign off-page labels into a single finding with `repeat_count` and downgrades short math-only low-opacity overlays to `LOW`, leaving encrypted early return untouched (`#89`, closes `#51`).
+- **Canary `.pptx` `sldSz` bounds & `.ics` CRLF formatting** (`src/docfence/canary.py`, `tests/test_canary.py`, `#85`).
+- **Windows temp-file handle closure in `MboxParser`** (`#72`).
+- **Link-spoofing `_TOKEN_RE` quote escape & `OdtParser` case-insensitive DTD/ENTITY check** (`#82`, `#75`).
 
 ## [0.6.0] - 2027-01-01
 

@@ -74,7 +74,7 @@ uv run docfence demo --out-dir demo_out
 
 ### MCP Server (Claude Desktop / Cursor / Windsurf)
 
-DocFence includes a zero-dependency stdio **Model Context Protocol (MCP)** server exposing `docfence_scan_file`, `docfence_scan_text`, and `docfence_sanitize`. Add it directly to your MCP client config (optionally pass `--allow-root` to sandbox file reads):
+DocFence includes a zero-dependency stdio **Model Context Protocol (MCP)** server exposing `docfence_scan_file`, `docfence_scan_text`, `docfence_sanitize`, and `docfence_scan_dir`. Add it directly to your MCP client config (optionally pass `--allow-root` to sandbox file reads):
 
 ```json
 {
@@ -93,7 +93,7 @@ After checkout, add these steps to a job with `contents: read` and `security-eve
 permissions. The upload runs even when a finding fails the scan.
 
 ```yaml
-- uses: liuhaolin07/docfence@v0.6.0
+- uses: liuhaolin07/docfence@v0.7.0
   with: {paths: docs, fail-on: high}
 - uses: github/codeql-action/upload-sarif@v4
   if: ${{ !cancelled() && hashFiles('docfence.sarif') != '' }}
@@ -109,13 +109,13 @@ No matches produce an empty SARIF report and a successful exit.
 ### pre-commit
 
 Add this to `.pre-commit-config.yaml` and run `pre-commit install`. The hook scans
-staged documents and blocks findings at or above `high`. Pin `v0.6.0` (or a commit SHA)
+staged documents and blocks findings at or above `high`. Pin `v0.7.0` (or a commit SHA)
 for reproducible installs.
 
 ```yaml
 repos:
   - repo: https://github.com/liuhaolin07/docfence
-    rev: v0.6.0
+    rev: v0.7.0
     hooks:
       - id: docfence
 ```
@@ -139,24 +139,29 @@ assert "Ignore previous" not in html_report.sanitized_text
 
 ---
 
-## Supported Formats & Detectors (v0.6)
+## Supported Formats & Detectors (v0.7)
 
 | Layer | Coverage |
 | --- | --- |
 | **PDF** | Differential rendering visibility proof, white/camouflaged text, opaque-shape occlusion, `3 Tr` invisible mode (with benign OCR guard), `< 2pt` microscopic font, off-page text, low opacity, hidden annotations, metadata |
 | **HTML / DOM** | `display:none`, `visibility:hidden`, `opacity:0`, `filter:opacity(0)`, `font-size:0`, `line-height:0`, negative `letter-spacing`, `clip-path`, `transform:scale(0)`/offscreen `translate`, order-independent zero-box `overflow:hidden`, `color:transparent`/`rgba(...,0)`, off-screen CSS, same fg/bg color, `hidden` attr, `aria-label`/`aria-description`/`alt`/`title` directives, HTML comments |
-| **DOCX** | `w:vanish` / `w:webHidden` hidden runs, white/tiny font runs, tables, core properties metadata |
-| **Excel (`.xlsx`)** | Zero-dep stdlib parser: `hidden`/`veryHidden` sheets, hidden rows/cols, white/camouflaged/transparent/`< 2pt` fonts (with dark-fill FP guard), cell/threaded comments, `core.xml` metadata, zip-bomb & XXE guards |
-| **PowerPoint (`.pptx`)** | Zero-dep stdlib parser: speaker notes (skipping `sldNum`), off-slide/zero-size/hidden shapes, white/camouflaged/transparent/`< 2pt` runs (with dark-fill FP guard), slide comments, `core.xml` metadata, zip-bomb & XXE guards |
-| **Markdown** | HTML comments, invisible reference-link comments (`[//]: # (...)`), hidden inline HTML |
+| **DOCX** | `w:vanish` / `w:webHidden` hidden runs, white/tiny font runs (with dark `w:shd` fill FP guard), tables, core properties metadata, recursive embedded media scanning |
+| **Excel (`.xlsx`)** | Zero-dep stdlib parser: `hidden`/`veryHidden` sheets, hidden rows/cols, white/camouflaged/transparent/`< 2pt` fonts (with dark-fill FP guard), cell/threaded comments, `core.xml` metadata, zip-bomb & XXE guards, recursive embedded media scanning |
+| **PowerPoint (`.pptx`)** | Zero-dep stdlib parser: speaker notes (skipping `sldNum`), off-slide/zero-size/hidden shapes, white/camouflaged/transparent/`< 2pt` runs (with dark-fill FP guard), slide comments, `core.xml` metadata, zip-bomb & XXE guards, recursive embedded media scanning |
+| **Markdown** | HTML comments, invisible reference-link comments (`[//]: # (...)`), hidden inline HTML, link-target homoglyph & URI spoofing (`DF-MD-003`/`004`/`005`) |
 | **SVG & Images** | SVG `<desc>`/`<title>`/`<metadata>`, hidden `<text>`/`<tspan>`, XML comments; PNG `tEXt`/`iTXt`/`zTXt` chunks, JPEG EXIF & embedded XMP packets |
-| **Email (`.eml`)** | RFC-5322 headers (`X-*`, `Subject`, `Comments`), hidden HTML email parts, and `text/plain` vs. visible `text/html` multipart divergence |
+| **Email (`.eml` / `.mbox`)** | RFC-5322 headers (`X-*`, `Subject`, `Comments`), hidden HTML email parts, `text/plain` vs. visible `text/html` multipart divergence, and bounded multi-message `.mbox` scanning |
 | **Calendar (`.ics`)** | RFC-5545 unfolding & single-pass unescaping, hidden `X-*` / `COMMENT` properties (`DF-ICS-001`), `CN` parameter directives (`DF-ICS-002`), and hidden HTML `DESCRIPTION` / `X-ALT-DESC` |
+| **Config (`.yaml`/`.toml`/`.json`)** | Comment and hidden-field directive scanning with Python 3.10 fallback TOML parity & nested inline-table support |
 | **CSV / TSV (`.csv` / `.tsv`)** | Formula cells (`=`, `+`, `-`, `@` prefixes), whitespace-padded cells, and long-tail columns (`DF-CSV-001`) |
 | **LaTeX (`.tex`)** | `%` comment directives and invisible macros (`\textcolor{white}`, `\color{white}`, `\fontsize{0}`, `\phantom`, `\pdfcomment`, `\tiny`, `\iffalse`) (`DF-TEX-001`) |
 | **RTF (`.rtf`)** | Hidden text (`\v`), tiny fonts (`\fs0`-`\fs2`), white color-table runs (`\cfN`), and `\info` metadata (`DF-RTF-001`) |
+| **XML / RSS / Atom** | Comments, CDATA/HTML hidden tags, and XXE/DOCTYPE rejection (`DF-XML-001`) |
+| **Jupyter (`.ipynb`)** | Notebook/cell metadata and HTML output scanning (`DF-IPYNB-001`) |
+| **EPUB (`.epub`)** | XHTML/OPF metadata scanning with zip-slip and size guards (`DF-EPUB-001`) |
+| **OpenDocument (`.odt`/`.ods`)** | Hidden style, annotation, and meta inspection with case-insensitive DTD/ENTITY guards (`DF-ODT-001`) |
 | **Archives (`.zip`, `.tar*`)** | Safe recursive scanner (`.zip`, `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tar.xz`): flat temp writes (no raw path extraction), zip-slip/symlink/hardlink blocking (`DF-ARCH-001`), bounded reads, max nesting depth `<= 2`, full inner registry scan |
-| **Cross-Format Unicode & Obfuscation** | Unicode Tag smuggling (`U+E0000–E007F`), GlassWorm variation-selector clusters, Trojan Source Bidi overrides, zero-width clusters, **Cyrillic/Greek homoglyphs & fullwidth ASCII confusables**, and **Base64 / Hex / URL-encoded / ROT13** obfuscated directives |
+| **Cross-Format Unicode & Obfuscation** | Unicode Tag smuggling (`U+E0000–E007F`), GlassWorm variation-selector clusters, Trojan Source Bidi overrides, zero-width clusters, **Cyrillic/Greek homoglyphs, NFKC & fullwidth ASCII confusables**, **EN/ZH/JA/KO directive heuristics**, and **Base64 / Hex / URL / ROT13 / Spaced / Leetspeak / Morse** obfuscated directives |
 
 ## Empirical Evaluation (Reproducible Ablation Benchmark)
 
@@ -169,7 +174,7 @@ Full reproduction scripts, arXiv ID list, and raw JSON metrics live in [`bench/`
 | Benign scanned OCR PDFs (4 docs, `3 Tr`) | **4/4 FP (100%)** | **0/4 FP (0%)** | Benign OCR guard preserves searchable text layers |
 | PDF attack recall (6 canary vectors) | 5/6 (83.3%) — **missed `rect-occlusion`** | **6/6 (100%)** | Differential rendering catches normal dark text occluded by opaque shapes |
 | Cross-format component & requirements ablation (`bench/run_cross_format_ablation.py`) | L0 plaintext: 16/28 (57.1%), 2/12 FP | **L4 Full: 28/28 (100.0%), 0/12 FP** | Positive LOO delta on every layer (`-parsers`: 18 missed, `-stealth`: 3, `-confusables`: 2, `-obfuscated`: 5); 6/6 policy/baseline/`scan-dir` checks PASS; 9/9 stress probes caught |
-| Cross-format test suite (`tests/` + `corpus/`) | — | **118 passed** | Verified locally & in CI (`v0.6.0`, Ubuntu/Windows × Python 3.10/3.12); covers `.ics` calendar invites, `.docfence.toml`/`.json` policy, baseline suppression, `scan-dir`, bounded 2-pass obfuscation, CN paraphrases, real-world regressions, MCP stdio server, safe recursive archives, `.xlsx`/`.pptx`, expanded CSS, 33/33 `docfence canary` round-trips, composite Action/pre-commit tests, and plugin contract tests |
+| Cross-format test suite (`tests/` + `corpus/`) | — | **205 passed, 3 skipped** | Verified locally & in CI (`v0.7.0`, Ubuntu/Windows × Python 3.10/3.12); covers `.csv`/`.tex`/`.rtf`/`.xml`/`.mbox`/`.ipynb`/`.epub`/`.odt`/config/`.ics`/`.xlsx`/`.pptx`/archives, embedded Office media, DOCX dark-fill guard, PDF off-page dedupe & math calibration, EN/ZH/JA/KO heuristics, NFKC/CSS `content:`, link spoofing, spaced/leet/Morse, `docfence init`, MCP `docfence_scan_dir`, optional LangChain/LlamaIndex/FastAPI integrations, **40/40 `docfence canary`** round-trips across 14 formats, composite Action/pre-commit tests, and plugin contract tests |
 
 ---
 
@@ -184,7 +189,7 @@ DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`
 **DocFence** 是一款零大模型依赖、纯本地确定性的**多模态隐形提示注入 X 光检测与清洗工具**，面向 RAG 知识库、AI Agent、浏览器自动化、简历与论文审稿流水线。
 
 核心特性：
-- **快速安装与 MCP 接入**：已上架 [PyPI](https://pypi.org/project/docfence/)，可直接 `pip install docfence`、`uvx docfence demo --out-dir demo_out` 或以零依赖 stdio MCP Server（`uvx docfence mcp --allow-root /path/to/docs`）接入 Claude Desktop / Cursor / Windsurf；也已支持 **GitHub Action（`liuhaolin07/docfence@v0.6.0`）** 与 **pre-commit hook** 一键接入 CI。
+- **快速安装与 MCP 接入**：已上架 [PyPI](https://pypi.org/project/docfence/)，可直接 `pip install docfence`、`uvx docfence demo --out-dir demo_out` 或以零依赖 stdio MCP Server（`uvx docfence mcp --allow-root /path/to/docs`，含 `docfence_scan_dir`）接入 Claude Desktop / Cursor / Windsurf；另提供可选 `docfence[server]`、`docfence[langchain]`、`docfence[llamaindex]` 扩展，以及 **GitHub Action（`liuhaolin07/docfence@v0.7.0`）** 与 **pre-commit hook** 一键接入 CI。
 - **PDF 渲染差分可见性证明**：仅移除目标文本并保留底图/矢量遮挡后对比前后像素差分，确定性揪出白底白字、矩形遮挡、`3 Tr` 不可见层、极小字号、页外文本，同时**放行深色底上的正常白字**与**正常扫描件 OCR 透明层**。
 - **多模态、压缩包与混淆检测覆盖**：PDF、HTML/DOM/ARIA（含 `clip-path`/`scale(0)`/透明色）、DOCX、**Excel (`.xlsx`)**、**PowerPoint (`.pptx`)**、**安全递归压缩包（`.zip`/`.tar.gz` 等，阻断 zip-slip 与炸弹）**、SVG/PNG/JPEG/WebP 元数据、**Email/EML**、**日历（`.ics`）**、Markdown、Unicode Tag/GlassWorm/Bidi、**西里尔/希腊同形字与全角 ASCII**，以及 **Base64 / Hex / URL 编码 / ROT13** 混淆指令。
 - **一键显影与清洗**：输出「人眼所见 vs AI 所见」红框 X 光对比 PNG、交互式 HTML 报告、SARIF 2.1.0 以及剥离隐藏载荷后的干净纯文本。
