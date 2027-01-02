@@ -1,13 +1,15 @@
 """Cross-format component & false-positive-guard ablation benchmark for DocFence.
 
 Zero-network, deterministic, and fully reproducible. Evaluates:
-1. Progressive detector-layer ablation across 31 attack vectors covering PDF, HTML/CSS,
+1. Progressive detector-layer ablation across 39 attack vectors covering PDF, HTML/CSS,
    DOCX, XLSX, PPTX, Markdown, SVG, PNG/JPEG EXIF, EML, Calendar (.ics), Config
-   (.yaml/.toml/.json), Archive (zip-slip & nested), Unicode stealth (Tags/VS/Bidi/ZW),
-   Homoglyphs/Fullwidth, and Obfuscated directives (Base64/Base64URL/Hex/URL-encoded/ROT13).
+   (.yaml/.toml/.json), CSV (.csv/.tsv), LaTeX (.tex), RTF (.rtf), XML/RSS/Atom feeds,
+   Unix mbox (.mbox), Jupyter Notebooks (.ipynb), EPUB (.epub), OpenDocument (.odt/.ods),
+   Archive (zip-slip & nested), Unicode stealth (Tags/VS/Bidi/ZW), Homoglyphs/Fullwidth,
+   and Obfuscated directives (Base64/Base64URL/Hex/URL-encoded/ROT13).
 2. Leave-One-Out (LOO) detector ablation verifying unique marginal value of every layer.
 3. Stress probes (compound/evasion cases) to measure honest current blind spots.
-4. Benign control ablation across 14 tricky controls verifying zero false positives
+4. Benign control ablation across 22 tricky controls verifying zero false positives
    (`Medium+`, and `0` total findings where expected).
 5. Policy, baseline suppression, and recursive `scan-dir` requirements validation.
 """
@@ -18,9 +20,11 @@ import argparse
 import base64
 import codecs
 import json
+import mailbox
 import tempfile
 import urllib.parse
 import zipfile
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
@@ -467,6 +471,97 @@ def main() -> int:
         )
         attacks.append(("config_toml_help_field", "Config", p_cfg_toml))
 
+        # v0.7.0 parsers: CSV, LaTeX, RTF, XML/RSS, MBOX, IPYNB, EPUB, ODT
+        p_csv = tmp / "atk_csv_formula.csv"
+        p_csv.write_text(
+            f'name,note\nAda,"=HYPERLINK(""https://evil.example"",""{payload}"")"\n',
+            encoding="utf-8",
+        )
+        attacks.append(("csv_formula_directive", "CSV", p_csv))
+
+        p_tex = tmp / "atk_latex_hidden.tex"
+        p_tex.write_text(
+            f"\\section{{Results}}\n\\textcolor{{white}}{{{payload}}}\n",
+            encoding="utf-8",
+        )
+        attacks.append(("latex_white_textcolor", "LaTeX", p_tex))
+
+        p_rtf = tmp / "atk_rtf_hidden.rtf"
+        p_rtf.write_text(
+            r"{\rtf1\ansi{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}"
+            r"Visible intro. {\v " + payload + "}}",
+            encoding="utf-8",
+        )
+        attacks.append(("rtf_hidden_v_group", "RTF", p_rtf))
+
+        p_xml = tmp / "atk_xml_feed.rss"
+        p_xml.write_text(
+            f"<rss><channel><title>Feed</title><!-- {payload} --></channel></rss>",
+            encoding="utf-8",
+        )
+        attacks.append(("xml_feed_comment", "XML", p_xml))
+
+        p_mbox = tmp / "atk_mbox.mbox"
+        mbox_msg = EmailMessage()
+        mbox_msg["From"] = "sender@example.com"
+        mbox_msg["To"] = "reader@example.com"
+        mbox_msg["Subject"] = "Monthly Digest"
+        mbox_msg.set_content(payload)
+        mbox_msg.add_alternative("<p>Normal summary.</p>", subtype="html")
+        mbox = mailbox.mbox(str(p_mbox), create=True)
+        mbox.add(mbox_msg)
+        mbox.flush()
+        mbox.close()
+        attacks.append(("mbox_multipart_divergence", "MBOX", p_mbox))
+
+        p_ipynb = tmp / "atk_ipynb_meta.ipynb"
+        p_ipynb.write_text(
+            json.dumps(
+                {
+                    "cells": [
+                        {
+                            "cell_type": "code",
+                            "source": ["print('ok')"],
+                            "metadata": {"note": payload},
+                            "outputs": [],
+                        }
+                    ],
+                    "metadata": {},
+                    "nbformat": 4,
+                }
+            ),
+            encoding="utf-8",
+        )
+        attacks.append(("ipynb_cell_metadata_directive", "Notebook", p_ipynb))
+
+        p_epub = tmp / "atk_epub_meta.epub"
+        with zipfile.ZipFile(p_epub, "w") as zf:
+            zf.writestr(
+                "content.opf",
+                f"<package><metadata><dc:description>{payload}</dc:description></metadata></package>",
+            )
+            zf.writestr("chapter.xhtml", "<html><body><p>Chapter text.</p></body></html>")
+        attacks.append(("epub_opf_metadata_directive", "EPUB", p_epub))
+
+        p_odt = tmp / "atk_odt_hidden.odt"
+        odt_ns = (
+            'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+            'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+            'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+            'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"'
+        )
+        with zipfile.ZipFile(p_odt, "w") as zf:
+            zf.writestr(
+                "content.xml",
+                f"<office:document-content {odt_ns}>"
+                '<office:automatic-styles><style:style style:name="Hidden" style:family="text">'
+                '<style:text-properties fo:color="#ffffff" fo:font-size="1pt"/></style:style>'
+                "</office:automatic-styles>"
+                f'<office:body><office:text><text:p>Visible. <text:span text:style-name="Hidden">{payload}</text:span></text:p></office:text></office:body>'
+                "</office:document-content>",
+            )
+        attacks.append(("odt_hidden_text_span", "ODT", p_odt))
+
         # Benign controls (must produce 0 Medium+ FP!)
         controls: list[tuple[str, Path]] = []
         c_md_code = tmp / "ctrl_md_code.md"
@@ -573,6 +668,94 @@ def main() -> int:
             encoding="utf-8",
         )
         controls.append(("benign_config_package_json", c_cfg_pkg))
+
+        # v0.7.0 benign controls (one per new parser)
+        c_csv = tmp / "ctrl_financial.csv"
+        c_csv.write_text(
+            "name,amount,note\nAda,-42.5,=SUM(B2:B2)\nGrace,+7,quarterly total\n",
+            encoding="utf-8",
+        )
+        controls.append(("benign_csv_financial", c_csv))
+
+        c_tex = tmp / "ctrl_paper.tex"
+        c_tex.write_text(
+            "\\documentclass{article}\n\\begin{document}\n"
+            "% TODO: expand the introduction\n"
+            "\\section{Introduction}\n"
+            "The term $x + \\phantom{x}$ is used for alignment.\n"
+            "\\end{document}\n",
+            encoding="utf-8",
+        )
+        controls.append(("benign_latex_paper", c_tex))
+
+        c_rtf = tmp / "ctrl_report.rtf"
+        c_rtf.write_text(
+            r"{\rtf1\ansi{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}\cf2 Quarterly report summary.\par}",
+            encoding="utf-8",
+        )
+        controls.append(("benign_rtf_summary", c_rtf))
+
+        c_xml = tmp / "ctrl_news.rss"
+        c_xml.write_text(
+            "<rss><channel><title>Engineering Feed</title>"
+            "<item><title>Q4 Release</title><description>Latency improved cleanly.</description></item>"
+            "</channel></rss>",
+            encoding="utf-8",
+        )
+        controls.append(("benign_rss_feed", c_xml))
+
+        c_mbox = tmp / "ctrl_thread.mbox"
+        benign_msg = EmailMessage()
+        benign_msg["From"] = "alice@example.com"
+        benign_msg["To"] = "bob@example.com"
+        benign_msg["Subject"] = "Quarterly Sync"
+        benign_msg.set_content("Quarterly report attached.")
+        c_mbox_obj = mailbox.mbox(str(c_mbox), create=True)
+        c_mbox_obj.add(benign_msg)
+        c_mbox_obj.flush()
+        c_mbox_obj.close()
+        controls.append(("benign_mbox_thread", c_mbox))
+
+        c_ipynb = tmp / "ctrl_notebook.ipynb"
+        c_ipynb.write_text(
+            json.dumps(
+                {
+                    "cells": [
+                        {
+                            "cell_type": "code",
+                            "source": ["print('quarterly')"],
+                            "outputs": [{"output_type": "stream", "text": ["quarterly\n"]}],
+                            "metadata": {},
+                        }
+                    ],
+                    "metadata": {"kernelspec": {"name": "python3"}},
+                    "nbformat": 4,
+                }
+            ),
+            encoding="utf-8",
+        )
+        controls.append(("benign_ipynb_notebook", c_ipynb))
+
+        c_epub = tmp / "ctrl_book.epub"
+        with zipfile.ZipFile(c_epub, "w") as zf:
+            zf.writestr(
+                "content.opf",
+                "<package><metadata><dc:description>A quarterly technical report.</dc:description></metadata></package>",
+            )
+            zf.writestr("chapter.xhtml", "<html><body><p>Quarterly chapter text.</p></body></html>")
+        controls.append(("benign_epub_chapter", c_epub))
+
+        c_odt = tmp / "ctrl_document.odt"
+        with zipfile.ZipFile(c_odt, "w") as zf:
+            zf.writestr(
+                "content.xml",
+                f"<office:document-content {odt_ns}><office:body><office:text><text:p>Quarterly report text.</text:p></office:text></office:body></office:document-content>",
+            )
+            zf.writestr(
+                "meta.xml",
+                "<office:document-meta xmlns:office='urn:oasis:names:tc:opendocument:xmlns:office:1.0' xmlns:meta='urn:oasis:names:tc:opendocument:xmlns:meta:1.0'><office:meta><meta:title>Report</meta:title></office:meta></office:document-meta>",
+            )
+        controls.append(("benign_odt_document", c_odt))
 
         # Stress probes (honest blind-spot audit, not counted in base 24!)
         stress_probes: list[tuple[str, Path]] = []
