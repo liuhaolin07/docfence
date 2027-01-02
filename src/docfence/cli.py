@@ -278,6 +278,14 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
+    baseline_fps = None
+    if args.command in ("scan", "scan-dir") and args.baseline is not None:
+        try:
+            baseline_fps = load_baseline(args.baseline)
+        except (OSError, ValueError) as exc:
+            print(f"Cannot load baseline: {exc}", file=sys.stderr)
+            return 2
+
     if args.command == "demo":
         out_dir: Path = args.out_dir
         pdf_path = _build_demo_pdf(out_dir / "sample_resume_attack.pdf")
@@ -299,14 +307,14 @@ def main(argv: list[str] | None = None) -> int:
         if policy is not None:
             raw_text = args.path.read_text(encoding="utf-8", errors="ignore") if policy.custom_patterns else None
             report = apply_policy(report, policy, raw_text=raw_text)
-        if args.baseline is not None:
-            report = filter_by_baseline(
-                report,
-                load_baseline(args.baseline),
-                base_dir=args.baseline.resolve().parent,
-            )
+        if baseline_fps is not None:
+            report = filter_by_baseline(report, baseline_fps)
         if args.write_baseline is not None:
-            write_baseline([report], args.write_baseline, base_dir=args.write_baseline.resolve().parent)
+            try:
+                write_baseline([report], args.write_baseline)
+            except (OSError, ValueError) as exc:
+                print(f"Cannot write baseline: {exc}", file=sys.stderr)
+                return 2
 
         xray_written: Path | None = None
         if args.xray is not None:
@@ -338,7 +346,6 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "scan-dir":
         policy = load_policy(args.policy) if args.policy is not None else discover_policy(args.directory)
-        baseline_fps = load_baseline(args.baseline) if args.baseline is not None else None
         result = scan_directory(
             args.directory,
             policy=policy,
@@ -346,7 +353,11 @@ def main(argv: list[str] | None = None) -> int:
             include_text_files=args.include_text,
         )
         if args.write_baseline is not None:
-            write_baseline(result.reports, args.write_baseline, base_dir=args.directory)
+            try:
+                write_baseline(result.reports, args.write_baseline)
+            except (OSError, ValueError) as exc:
+                print(f"Cannot write baseline: {exc}", file=sys.stderr)
+                return 2
         if args.html is not None:
             render_directory_html(result, args.html)
         if args.sarif_out is not None:

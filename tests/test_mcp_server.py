@@ -158,3 +158,9 @@ def test_mcp_scan_dir_happy_traversal_and_baseline(tmp_path: Path) -> None:
     suppressed = json.loads(_scan_dir_call({"directory": str(docs), "baseline_path": str(baseline)}, tmp_path)["content"][0]["text"])
     assert suppressed["total_findings"] == 0
 
+    examples = tmp_path / "examples"
+    examples.mkdir()
+    (examples / "bad.html").write_text((docs / "bad.html").read_text(encoding="utf-8"), encoding="utf-8")
+    distinct = json.loads(_scan_dir_call({"directory": str(examples), "baseline_path": str(baseline)}, tmp_path)["content"][0]["text"])
+    assert distinct["total_findings"] == 1
+
