@@ -459,6 +459,15 @@ RULES: dict[str, RuleInfo] = dict(
             _FP_ALLOW_OR_BASELINE,
         ),
         _rule(
+            "DF-PDF-009",
+            "pdf",
+            "high/critical",
+            "Adversarial directive or unsafe DTD in PDF XMP XML packet",
+            "Embedded PDF XMP XML metadata streams can smuggle hidden directives in RDF descriptions/comments or unsafe DTD/entity declarations.",
+            "Strip XMP XML packets (`doc.del_xml_metadata()`) and reject packets containing DTD/entity declarations before ingestion.",
+            _FP_ALLOW_OR_BASELINE,
+        ),
+        _rule(
             "DF-PPTX-001",
             "pptx",
             "high/critical",

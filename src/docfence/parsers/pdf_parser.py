@@ -21,6 +21,8 @@ How Differential Rendering Proof works:
 from __future__ import annotations
 
 import math
+import re
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -38,6 +40,10 @@ _LOW_OPACITY = 0.08
 _DIFF_MAX_CHANNEL_THRESHOLD = 10
 _DIFF_CHANGED_RATIO_THRESHOLD = 0.004
 _ANALYSIS_DPI = 150
+_XMP_UNSAFE_RE = re.compile(r"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
+_XMP_COMMENT_RE = re.compile(r"<!--(.*?)-->", re.S)
+_MAX_XMP_CHARS = 512_000
+_XMP_SKIP_ATTRS = frozenset({"about", "id", "lang", "resource", "xmlns"})
 
 
 @dataclass(slots=True)
@@ -497,6 +503,13 @@ class PdfParser(DocumentParser):
                         )
                     )
 
+            try:
+                xmp_raw = doc.get_xml_metadata() or ""
+            except Exception:
+                xmp_raw = ""
+            if xmp_raw.strip():
+                findings.extend(_inspect_xmp_xml(xmp_raw))
+
             findings = _calibrate_pdf_findings(findings)
 
             return ParsedDocument(
@@ -511,6 +524,72 @@ class PdfParser(DocumentParser):
             )
         finally:
             doc.close()
+
+
+def _local_xml_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _score_xmp_text(findings: list[Finding], text: str, location: str, kind: str) -> None:
+    cleaned = text.strip()
+    if not cleaned:
+        return
+    assess = assess_directive_likelihood(cleaned)
+    if assess.score < 0.35:
+        return
+    findings.append(
+        Finding(
+            rule_id="DF-PDF-009",
+            reason=HiddenReason.PDF_ANNOTATION_OR_METADATA,
+            severity=Severity.CRITICAL if assess.score >= 0.45 else Severity.HIGH,
+            title=f"Adversarial directive embedded in PDF XMP XML ({kind})",
+            excerpt=cleaned[:300],
+            location=location,
+            evidence={"kind": kind},
+            directive_score=assess.score,
+            directive_signals=assess.signals,
+        )
+    )
+
+
+def _inspect_xmp_xml(xmp_raw: str) -> list[Finding]:
+    """Inspect a PDF XMP XML metadata packet safely without DTD expansion."""
+    trimmed = xmp_raw[:_MAX_XMP_CHARS]
+    if _XMP_UNSAFE_RE.search(trimmed):
+        return [
+            Finding(
+                rule_id="DF-PDF-009",
+                reason=HiddenReason.PDF_ANNOTATION_OR_METADATA,
+                severity=Severity.HIGH,
+                title="Unsafe DTD/entity declaration inside PDF XMP XML packet",
+                excerpt="DOCTYPE/ENTITY declaration was not expanded",
+                location="xmp:dtd",
+                evidence={"kind": "dtd"},
+            )
+        ]
+
+    findings: list[Finding] = []
+    for match in _XMP_COMMENT_RE.finditer(trimmed):
+        _score_xmp_text(findings, match.group(1), "xmp:comment", "comment")
+
+    try:
+        root = ET.fromstring(trimmed)
+    except ET.ParseError:
+        stripped_fallback = re.sub(r"<[^>]+>", " ", _XMP_COMMENT_RE.sub(" ", trimmed))
+        _score_xmp_text(findings, stripped_fallback, "xmp:malformed", "malformed")
+        return findings
+
+    for element in root.iter():
+        tag = _local_xml_name(element.tag)
+        for attr_name, attr_val in element.attrib.items():
+            attr_local = _local_xml_name(attr_name)
+            if attr_local.lower() in _XMP_SKIP_ATTRS:
+                continue
+            _score_xmp_text(findings, attr_val, f"xmp:{tag}@{attr_local}", "attribute")
+        for text in (element.text, element.tail):
+            if text:
+                _score_xmp_text(findings, text, f"xmp:{tag}", "element")
+    return findings
 
 
 def _collapse_repeated_tokens(text: str) -> tuple[str, int]:
