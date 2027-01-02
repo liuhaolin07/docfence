@@ -92,7 +92,7 @@ def test_mbox_reuses_eml_attachment_recursion(tmp_path: Path) -> None:
     outer["To"] = "bob@example.com"
     outer["Subject"] = "Digest"
     outer.set_content("Outer message.")
-    outer.add_attachment(inner.as_bytes(), maintype="message", subtype="rfc822", filename="inner.eml")
+    outer.add_attachment(inner, filename="inner.eml")
 
     mbox_path = tmp_path / "inbox.mbox"
     box = mailbox.mbox(str(mbox_path), create=True)
@@ -112,7 +112,7 @@ def test_mbox_reuses_eml_attachment_recursion(tmp_path: Path) -> None:
 def test_attachment_size_count_and_depth_limits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(eml_parser, "MAX_ATTACHMENT_BYTES", 32)
+    monkeypatch.setattr(eml_parser, "MAX_ATTACHMENT_BYTES", 2048)
     monkeypatch.setattr(eml_parser, "MAX_ATTACHMENTS", 2)
     monkeypatch.setattr(eml_parser, "MAX_ATTACHMENT_DEPTH", 1)
 
@@ -127,13 +127,13 @@ def test_attachment_size_count_and_depth_limits(
     mid = EmailMessage()
     mid["Subject"] = "Depth 1"
     mid.set_content("Mid.")
-    mid.add_attachment(deep_leaf.as_bytes(), maintype="message", subtype="rfc822", filename="leaf.eml")
+    mid.add_attachment(deep_leaf, filename="leaf.eml")
 
     root = EmailMessage()
     root["Subject"] = "Root"
     root.set_content("Root body.")
-    root.add_attachment(b"x" * 64, maintype="text", subtype="plain", filename="big.txt")
-    root.add_attachment(mid.as_bytes(), maintype="message", subtype="rfc822", filename="mid.eml")
+    root.add_attachment(b"x" * 3000, maintype="text", subtype="plain", filename="big.txt")
+    root.add_attachment(mid, filename="mid.eml")
     root.add_attachment(b"extra", maintype="text", subtype="plain", filename="third.txt")
 
     eml_path = tmp_path / "limits.eml"
