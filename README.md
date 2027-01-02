@@ -15,8 +15,9 @@ English | [中文文档](docs/README_ZH.md) | [Formats & Benchmarks](docs/format
 ## Quick Start (10 seconds)
 
 ```bash
-# Zero-install interactive demo (generates attack PDF + X-Ray PNG + HTML report + clean text)
+# Zero-install interactive demo or local visual workbench (PDF X-Ray + diff + 3 zero-upload demos)
 uvx docfence demo --out-dir demo_out
+pip install "docfence[server]" && docfence ui
 
 # Or install and scan files / directories in CI
 pip install docfence
@@ -43,9 +44,9 @@ On **2,256 real public files** (`posquit0/Awesome-CV`, `karpathy/micrograd`, `pa
 | Integration | Command / Snippet |
 | --- | --- |
 | **MCP Server** (Claude / Cursor / Windsurf) | `uvx docfence mcp --allow-root /path/to/docs` |
-| **GitHub Action** | `uses: liuhaolin07/docfence@v0.7.3` |
-| **pre-commit** | `rev: v0.7.3` (see [CI guide](docs/ci-and-editor-guide.md)) |
-| **Optional Extras** | `docfence[server]` ([FastAPI](docs/server.md)), `docfence[langchain]`, `docfence[llamaindex]` |
+| **GitHub Action** | `uses: liuhaolin07/docfence@v0.8.0` |
+| **pre-commit** | `rev: v0.8.0` (see [CI guide](docs/ci-and-editor-guide.md)) |
+| **Local Visual Workbench** | `pip install "docfence[server]"` → `docfence ui` ([guide](docs/server.md)) |
 | **Python SDK** | `from docfence import scan_file, scan_text, scan_directory` |
 
 > **Full docs:** [Formats, Detectors & Benchmarks](docs/formats-and-benchmarks.md) · [CI & Editor Guide](docs/ci-and-editor-guide.md) · [Roadmap](docs/roadmap.md) · [中文文档](docs/README_ZH.md)

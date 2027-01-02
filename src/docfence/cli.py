@@ -267,6 +267,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional directory root restricting file reads via MCP tools",
     )
+
+    ui_cmd = sub.add_parser("ui", help="Launch the local visual X-Ray workbench (requires docfence[server])")
+    ui_cmd.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    ui_cmd.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
+    ui_cmd.add_argument("--no-browser", action="store_true", help="Do not automatically open the browser")
     return parser
 
 
@@ -445,6 +450,28 @@ def main(argv: list[str] | None = None) -> int:
         return _run_init(args)
     if args.command == "mcp":
         return serve_stdio(allow_root=args.allow_root)
+    if args.command == "ui":
+        try:
+            import uvicorn
+        except ImportError:
+            print(
+                'docfence ui requires optional server dependencies. Install with: pip install "docfence[server]"',
+                file=sys.stderr,
+            )
+            return 2
+        from docfence.server import create_app
+
+        url = f"http://{args.host}:{args.port}"
+        print(f"DocFence Workbench v{__version__} listening at {url}")
+        if args.host not in ("127.0.0.1", "localhost", "::1"):
+            print("WARNING: non-localhost binding has no built-in authentication.", file=sys.stderr)
+        if not args.no_browser:
+            import threading
+            import webbrowser
+
+            threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+        uvicorn.run(create_app(), host=args.host, port=args.port)
+        return 0
 
     return 0
 

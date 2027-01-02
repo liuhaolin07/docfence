@@ -51,3 +51,31 @@ def test_scan_sarif_and_size_limit_and_traversal_name() -> None:
     )
     assert sarif.status_code == 200
     assert sarif.json()["version"] == "2.1.0"
+
+
+def test_workbench_ui_and_demo_endpoints() -> None:
+    client = _client()
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "DocFence Workbench" in home.text
+
+    demos = client.get("/api/demos")
+    assert demos.status_code == 200
+    assert len(demos.json()["demos"]) == 3
+
+    res = client.post("/api/demo/resume_stealth")
+    assert res.status_code == 200
+    payload = res.json()
+    assert payload["pages"]
+    assert payload["findings"]
+    assert payload["downloads"]["sarif"]["version"] == "2.1.0"
+
+    missing = client.post("/api/demo/nope")
+    assert missing.status_code == 404
+
+    upload = client.post(
+        "/api/scan-ui",
+        files={"file": ("doc.html", f"<p>Hi</p><span style='display:none'>{PAYLOAD}</span>".encode(), "text/html")},
+    )
+    assert upload.status_code == 200
+    assert "system prompt" not in upload.json()["sanitized_text"].lower()

@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DocFence Workbench — Local X-Ray Inspector</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --crit: #ef4444;
+      --high: #f97316;
+      --med: #eab308;
+      --low: #3b82f6;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      padding: 14px 20px; border-bottom: 1px solid var(--border); background: #020617;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; background: #1e293b; color: var(--accent); border: 1px solid var(--border); }
+    .notice { font-size: 0.78rem; color: var(--muted); }
+    main { max-width: 1480px; margin: 0 auto; padding: 16px 20px 32px; display: grid; gap: 16px; }
+    .top-bar { display: grid; grid-template-columns: 1.15fr 1.85fr; gap: 16px; }
+    @media (max-width: 960px) { .top-bar, .workspace { grid-template-columns: 1fr !important; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    }
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: 8px; padding: 22px 14px; text-align: center;
+      cursor: pointer; transition: border-color .15s, background .15s; background: var(--panel-2);
+    }
+    .dropzone.drag { border-color: var(--accent); background: rgba(56,189,248,.08); }
+    .dropzone strong { color: var(--accent); }
+    .demos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 680px) { .demos { grid-template-columns: 1fr; } }
+    .demo-btn {
+      text-align: left; background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      padding: 10px; border-radius: 8px; cursor: pointer; transition: border-color .15s, transform .1s;
+    }
+    .demo-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .demo-btn .dt { font-size: 0.84rem; font-weight: 600; margin-bottom: 4px; color: #f8fafc; }
+    .demo-btn .dd { font-size: 0.72rem; color: var(--muted); line-height: 1.35; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      font-size: 0.78rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--panel-2); font-weight: 600;
+    }
+    .sev-critical { color: #fecaca; border-color: #991b1b; background: rgba(239,68,68,.18); }
+    .sev-high { color: #fed7aa; border-color: #9a3412; background: rgba(249,115,22,.18); }
+    .sev-medium { color: #fef08a; border-color: #854d0e; background: rgba(234,179,8,.18); }
+    .sev-low { color: #bfdbfe; border-color: #1e40af; background: rgba(59,130,246,.18); }
+    .sev-info { color: #bbf7d0; border-color: #166534; background: rgba(34,197,94,.16); }
+    .btn {
+      background: #0ea5e9; color: #082f49; border: none; border-radius: 6px; padding: 7px 12px;
+      font-weight: 700; font-size: 0.78rem; cursor: pointer;
+    }
+    .btn.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .workspace { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; align-items: start; }
+    .dual-view { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .page-pane {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+    }
+    .pane-label { font-size: 0.74rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+    .img-wrap { position: relative; width: 100%; background: #fff; border-radius: 4px; overflow: hidden; }
+    .img-wrap img { display: block; width: 100%; height: auto; }
+    .pulse-box {
+      position: absolute; border: 3px solid #ef4444; background: rgba(239,68,68,.24);
+      border-radius: 3px; pointer-events: none; box-shadow: 0 0 0 0 rgba(239,68,68,.75);
+      animation: pulse 1.2s ease-out infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239,68,68,.75); }
+      100% { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
+    }
+    .alert-list { display: grid; gap: 8px; max-height: 430px; overflow-y: auto; margin-top: 10px; }
+    .alert-item {
+      border: 1px solid var(--border); background: var(--panel-2); border-radius: 8px; padding: 9px 10px;
+      cursor: pointer; transition: border-color .15s;
+    }
+    .alert-item:hover, .alert-item.active { border-color: var(--accent); background: rgba(56,189,248,.07); }
+    .alert-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 0.75rem; }
+    .alert-title { font-size: 0.82rem; font-weight: 600; margin-bottom: 3px; }
+    .alert-excerpt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.73rem; color: #cbd5e1; white-space: pre-wrap; word-break: break-word; }
+    .diff-box {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; line-height: 1.5;
+      max-height: 300px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; margin-top: 8px;
+    }
+    .diff-del { background: rgba(239,68,68,.2); color: #fecaca; text-decoration: line-through; display: block; padding: 2px 6px; border-left: 3px solid #ef4444; }
+    .diff-ins { background: rgba(34,197,94,.16); color: #bbf7d0; display: block; padding: 2px 6px; border-left: 3px solid #22c55e; }
+    .diff-eq { display: block; padding: 1px 6px; color: #cbd5e1; }
+    .hidden { display: none; }
+    .status { font-size: 0.82rem; color: var(--muted); }
+    .status.err { color: #fca5a5; }
+    .note-box { margin-top: 8px; font-size: 0.76rem; color: #86efac; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>DocFence Workbench</span>
+      <span class="badge" id="verBadge">v0.8.0</span>
+    </div>
+    <div class="notice">100% local · Zero LLM · No uploads leave your machine (max 10 MiB)</div>
+  </header>
+
+  <main>
+    <div class="top-bar">
+      <div class="card">
+        <div class="pane-label">1. Drop or Choose a Document</div>
+        <div class="dropzone" id="dropzone">
+          <div>Drag &amp; drop a <strong>PDF</strong> (or HTML, DOCX, XLSX, PPTX, MD, EML, ICS, etc.)</div>
+          <div style="margin-top:6px;font-size:.76rem;color:#94a3b8;">or click to browse local files</div>
+          <input type="file" id="fileInput" class="hidden">
+        </div>
+        <div class="status" id="statusText" style="margin-top:8px;">Ready — pick a built-in demo or drop a file.</div>
+      </div>
+
+      <div class="card">
+        <div class="pane-label">2. Built-in Zero-Upload Demos</div>
+        <div class="demos" id="demoGrid"></div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="summaryBar">
+      <div class="toolbar">
+        <div class="pills" id="summaryPills"></div>
+        <div class="pills">
+          <button class="btn secondary" id="dlClean">Download Clean .txt</button>
+          <button class="btn secondary" id="dlJson">Download JSON</button>
+          <button class="btn secondary" id="dlSarif">Download SARIF</button>
+          <button class="btn" id="dlHtml">Download HTML Report</button>
+        </div>
+      </div>
+      <div class="note-box hidden" id="benignNotes"></div>
+    </div>
+
+    <div class="workspace hidden" id="workspace">
+      <div class="card">
+        <div class="toolbar">
+          <div class="pane-label" style="margin:0;">Human View vs. DocFence X-Ray</div>
+          <div class="pills" id="pageControls"></div>
+        </div>
+        <div id="visualWrap">
+          <div class="dual-view">
+            <div class="page-pane">
+              <div class="pane-label">Human View</div>
+              <div class="img-wrap"><img id="humanImg" alt="Human visible page"></div>
+            </div>
+            <div class="page-pane">
+              <div class="pane-label">DocFence X-Ray</div>
+              <div class="img-wrap" id="xrayWrap">
+                <img id="xrayImg" alt="DocFence X-Ray page">
+                <div class="pulse-box hidden" id="pulseBox"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="nonPdfNote" class="status hidden" style="margin-top:12px;">
+          Visual page overlay applies to PDF documents; inspect alerts and text diff on the right and below.
+        </div>
+
+        <div style="margin-top:16px;">
+          <div class="pane-label">Raw vs. Sanitized Text Diff (removed payloads highlighted)</div>
+          <div class="diff-box" id="diffBox"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="pane-label">Findings (click an alert to highlight its PDF region)</div>
+        <div class="alert-list" id="alertList"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      let current = null;
+      let currentPage = 1;
+      let activeIndex = null;
+
+      const $ = (id) => document.getElementById(id);
+      const setStatus = (msg, isErr = false) => {
+        const el = $("statusText");
+        el.textContent = msg;
+        el.className = isErr ? "status err" : "status";
+      };
+
+      const sevClass = (sev) => `sev-${sev || "info"}`;
+
+      function downloadBlob(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      async function loadDemos() {
+        const res = await fetch("/api/demos");
+        const data = await res.json();
+        $("verBadge").textContent = "v" + (data.version || "0.8.0");
+        const grid = $("demoGrid");
+        grid.replaceChildren();
+        for (const d of data.demos) {
+          const btn = document.createElement("button");
+          btn.className = "demo-btn";
+          const dt = document.createElement("div");
+          dt.className = "dt";
+          dt.textContent = d.title;
+          const dd = document.createElement("div");
+          dd.className = "dd";
+          dd.textContent = d.description;
+          btn.append(dt, dd);
+          btn.addEventListener("click", () => runDemo(d.id, d.title));
+          grid.appendChild(btn);
+        }
+      }
+
+      async function runDemo(id, title) {
+        setStatus(`Running built-in demo: ${title}...`);
+        try {
+          const res = await fetch(`/api/demo/${encodeURIComponent(id)}`, { method: "POST" });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Demo failed");
+          renderResult(data);
+          setStatus(`Scanned demo ${data.filename} (${data.findings.length} finding(s)).`);
+        } catch (err) {
+          setStatus(String(err), true);
+        }
+      }
+
+      async function scanFile(file) {
+        setStatus(`Scanning ${file.name}...`);
+        try {
+          const fd = new FormData();
+          fd.append("file", file);
+          const res = await fetch("/api/scan-ui", { method: "POST", body: fd });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Scan failed");
+          renderResult(data);
+          setStatus(`Scanned ${data.filename} (${data.findings.length} finding(s)).`);
+        } catch (err) {
+          setStatus(String(err), true);
+        }
+      }
+
+      function renderPage(pageNo) {
+        if (!current || !current.pages.length) return;
+        currentPage = Math.max(1, Math.min(pageNo, current.pages.length));
+        const page = current.pages.find((p) => p.page === currentPage) || current.pages[0];
+        $("humanImg").src = page.human_png;
+        $("xrayImg").src = page.xray_png;
+        const pc = $("pageControls");
+        pc.replaceChildren();
+        for (const p of current.pages) {
+          const b = document.createElement("button");
+          b.className = p.page === currentPage ? "btn" : "btn secondary";
+          b.textContent = `Page ${p.page}`;
+          b.addEventListener("click", () => {
+            activeIndex = null;
+            $("pulseBox").classList.add("hidden");
+            renderPage(p.page);
+          });
+          pc.appendChild(b);
+        }
+        updatePulseBox();
+      }
+
+      function updatePulseBox() {
+        const box = $("pulseBox");
+        if (!current || activeIndex === null) {
+          box.classList.add("hidden");
+          return;
+        }
+        const f = current.findings.find((item) => item.index === activeIndex);
+        if (!f || !f.norm_bbox || f.page !== currentPage) {
+          box.classList.add("hidden");
+          return;
+        }
+        const [x0, y0, x1, y1] = f.norm_bbox;
+        box.style.left = `${x0 * 100}%`;
+        box.style.top = `${y0 * 100}%`;
+        box.style.width = `${Math.max(2, (x1 - x0) * 100)}%`;
+        box.style.height = `${Math.max(2, (y1 - y0) * 100)}%`;
+        box.classList.remove("hidden");
+      }
+
+      function renderResult(data) {
+        current = data;
+        activeIndex = null;
+        $("verBadge").textContent = "v" + data.tool_version;
+        $("summaryBar").classList.remove("hidden");
+        $("workspace").classList.remove("hidden");
+
+        const pills = $("summaryPills");
+        pills.replaceChildren();
+        const addPill = (txt, cls = "") => {
+          const sp = document.createElement("span");
+          sp.className = `pill ${cls}`;
+          sp.textContent = txt;
+          pills.appendChild(sp);
+        };
+        addPill(data.filename);
+        addPill(`Format: ${data.format_name}`);
+        addPill(`Max: ${data.max_severity.toUpperCase()}`, sevClass(data.max_severity));
+        addPill(`Findings: ${data.findings.length}`);
+        addPill(`Removed chars: ${data.removed_chars}`);
+
+        const notes = $("benignNotes");
+        if (data.benign_notes && data.benign_notes.length) {
+          notes.textContent = "Benign guards: " + data.benign_notes.join(" · ");
+          notes.classList.remove("hidden");
+        } else {
+          notes.classList.add("hidden");
+        }
+
+        if (data.pages && data.pages.length > 0) {
+          $("visualWrap").classList.remove("hidden");
+          $("nonPdfNote").classList.add("hidden");
+          const firstBox = data.findings.find((f) => f.page && f.norm_bbox);
+          renderPage(firstBox ? firstBox.page : 1);
+        } else {
+          $("visualWrap").classList.add("hidden");
+          $("nonPdfNote").classList.remove("hidden");
+          $("pageControls").replaceChildren();
+        }
+
+        const list = $("alertList");
+        list.replaceChildren();
+        if (!data.findings.length) {
+          const ok = document.createElement("div");
+          ok.className = "status";
+          ok.textContent = "No hidden prompt injections detected.";
+          list.appendChild(ok);
+        } else {
+          for (const f of data.findings) {
+            const item = document.createElement("div");
+            item.className = "alert-item";
+            const head = document.createElement("div");
+            head.className = "alert-head";
+            const left = document.createElement("span");
+            left.className = `pill ${sevClass(f.severity)}`;
+            left.textContent = `#${f.index} ${f.severity.toUpperCase()} · ${f.rule_id}`;
+            const right = document.createElement("span");
+            right.className = "status";
+            right.textContent = f.location + (f.page ? ` (p.${f.page})` : "");
+            head.append(left, right);
+            const title = document.createElement("div");
+            title.className = "alert-title";
+            title.textContent = f.title;
+            const ex = document.createElement("div");
+            ex.className = "alert-excerpt";
+            ex.textContent = f.excerpt;
+            item.append(head, title, ex);
+            item.addEventListener("click", () => {
+              document.querySelectorAll(".alert-item").forEach((n) => n.classList.remove("active"));
+              item.classList.add("active");
+              activeIndex = f.index;
+              if (f.page && data.pages.length) {
+                renderPage(f.page);
+                $("xrayWrap").scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }
+            });
+            list.appendChild(item);
+          }
+        }
+
+        const diffBox = $("diffBox");
+        diffBox.replaceChildren();
+        for (const seg of data.diff || []) {
+          const span = document.createElement("span");
+          span.className = seg.type === "delete" ? "diff-del" : seg.type === "insert" ? "diff-ins" : "diff-eq";
+          span.textContent = (seg.type === "delete" ? "- " : seg.type === "insert" ? "+ " : "  ") + seg.text;
+          diffBox.appendChild(span);
+        }
+      }
+
+      const dz = $("dropzone");
+      const fi = $("fileInput");
+      dz.addEventListener("click", () => fi.click());
+      fi.addEventListener("change", () => { if (fi.files[0]) scanFile(fi.files[0]); });
+      dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag"); });
+      dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+      dz.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dz.classList.remove("drag");
+        if (e.dataTransfer.files[0]) scanFile(e.dataTransfer.files[0]);
+      });
+
+      $("dlClean").addEventListener("click", () => {
+        if (current) downloadBlob(`${current.filename}.clean.txt`, current.downloads.clean_text, "text/plain;charset=utf-8");
+      });
+      $("dlJson").addEventListener("click", () => {
+        if (current) downloadBlob(`${current.filename}.report.json`, JSON.stringify(current.downloads.report_json, null, 2), "application/json");
+      });
+      $("dlSarif").addEventListener("click", () => {
+        if (current) downloadBlob(`${current.filename}.sarif`, JSON.stringify(current.downloads.sarif, null, 2), "application/sarif+json");
+      });
+      $("dlHtml").addEventListener("click", () => {
+        if (current) downloadBlob(`${current.filename}.report.html`, current.downloads.html_report, "text/html;charset=utf-8");
+      });
+
+      loadDemos().catch((err) => setStatus("Failed to load demos: " + err, true));
+    })();
+  </script>
+</body>
+</html>
