@@ -264,6 +264,9 @@ def test_nested_encrypted_zip_propagates_skip_metadata(tmp_path: Path, monkeypat
     assert report.metadata["scanned_files"] == 0
     assert report.metadata["skipped_encrypted_entries"] == ["inner.zip::locked.md"]
     assert report.findings == []
+    assert report.coverage == {"state": "not_scanned", "skipped_items": [
+        {"reason": "encrypted_entry", "target": "inner.zip::locked.md"},
+    ]}
 
 
 def test_depth_limit_preserves_existing_opened_member_count(tmp_path: Path) -> None:

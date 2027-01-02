@@ -37,9 +37,21 @@ count archives with encrypted entries under `skipped_files`, excluding them from
 `fully_scanned_files` even when some entries were inspected. ZIP-slip, symlink,
 size and nesting guards still apply. Unlock the relevant entries and scan again
 before relying on the contents; zero reported findings does not mean encrypted
-members were inspected. SARIF and the MCP directory summary focus on findings
-and do not expose these member-level scan notes or full skip metadata. Use
-`scan --json`, `scan-dir --json`, or the SDK scan reports to inspect coverage.
+members were inspected.
+
+### Scan coverage and provenance
+
+JSON scan reports, directory reports, SARIF run properties and workbench
+responses expose `coverage` and `provenance` blocks. Coverage states are
+`scanned`, `partial`, `not_scanned`, and `parse_error`; `skipped_items` lists
+the machine-readable reason and target for each known skip. A nesting-limit
+skip uses reason `max_nested_depth` and the nested member path. Provenance
+identifies the tool version, active parser and cross-format detectors. Directory
+reports aggregate these blocks and exclude incomplete files from
+`fully_scanned_files`. `scan-dir --strict` returns exit code 2 for incomplete
+coverage or scan errors, rather than treating a skipped document as clean.
+The MCP directory summary still focuses on findings; use JSON or SDK scan
+reports for full skip information.
 
 ## Empirical Evaluation (Reproducible Ablation)
 

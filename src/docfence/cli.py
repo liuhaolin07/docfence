@@ -95,10 +95,9 @@ def _build_demo_pdf(output_pdf: Path) -> Path:
     return output_pdf
 
 
-def _encrypted_archive_status(report: ScanReport) -> str | None:
-    if report.metadata.get("skipped_encrypted_entries"):
-        return "PARTIALLY SCANNED" if report.metadata.get("scanned_files") else "NOT SCANNED"
-    return None
+def _incomplete_scan_status(report: ScanReport) -> str | None:
+    state = report.coverage["state"]
+    return {"partial": "PARTIALLY SCANNED", "not_scanned": "NOT SCANNED", "parse_error": "PARSE ERROR"}.get(state)
 
 
 def _print_terminal_report(report: ScanReport) -> None:
@@ -109,9 +108,10 @@ def _print_terminal_report(report: ScanReport) -> None:
     print(f"  Sanitized: stripped {report.removed_chars} hidden char(s) -> {len(report.sanitized_text)} clean char(s)")
     print()
 
-    archive_status = _encrypted_archive_status(report)
+    archive_status = _incomplete_scan_status(report)
     if archive_status:
-        print(f"  [{archive_status}] Encrypted ZIP entries were not inspected. Do not treat zero findings as safe.")
+        scope = "Encrypted ZIP entries were not inspected." if report.metadata.get("skipped_encrypted_entries") else "Some or all content was not inspected."
+        print(f"  [{archive_status}] {scope} Do not treat zero findings as safe.")
     if not report.findings:
         if not archive_status:
             print("  [PASS] No hidden prompt injections detected.")
@@ -218,7 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
     scandir_cmd.add_argument(
         "--strict",
         action="store_true",
-        help="Exit with code 2 when any file fails to parse (distinct from exit code 1 for findings)",
+        help="Exit with code 2 for incomplete coverage or parse errors (distinct from exit code 1 for findings)",
     )
     scandir_cmd.add_argument("--html", type=Path, default=None, help="Write HTML summary dashboard")
     scandir_cmd.add_argument("--sarif", dest="sarif_out", type=Path, default=None, help="Write combined SARIF 2.1.0 report")
@@ -331,6 +331,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.xray is not None:
             if report.format_name != "pdf":
                 print("Note: --xray PNG rendering currently applies to PDF inputs.", file=sys.stderr)
+            elif report.coverage["state"] in ("not_scanned", "parse_error"):
+                print("Note: --xray skipped because PDF content was not inspected.", file=sys.stderr)
             else:
                 xray_written = render_pdf_xray(args.path, report, args.xray)
 
@@ -384,17 +386,26 @@ def main(argv: list[str] | None = None) -> int:
                 f"findings={result.total_findings} max={result.max_severity.value.upper()} errors={len(result.errors)}"
             )
             for rep in result.reports:
-                archive_status = _encrypted_archive_status(rep)
+                archive_status = _incomplete_scan_status(rep)
                 if archive_status:
-                    names = ", ".join(repr(name) for name in rep.metadata["skipped_encrypted_entries"])
-                    print(f"  - [{archive_status}] {rep.source_path}: encrypted ZIP entries not inspected: {names}")
+                    skipped = ", ".join(
+                        f"{item['reason']}: {item['target']!r}"
+                        for item in rep.coverage["skipped_items"]
+                    )
+                    if rep.metadata.get("skipped_encrypted_entries"):
+                        names = ", ".join(repr(name) for name in rep.metadata["skipped_encrypted_entries"])
+                        print(f"  - [{archive_status}] {rep.source_path}: encrypted ZIP entries not inspected: {names}")
+                    else:
+                        print(f"  - [{archive_status}] {rep.source_path}: {skipped}")
                 if rep.findings:
                     rules = ", ".join(sorted({f.rule_id for f in rep.findings}))
                     print(f"  - [{rep.max_severity.value.upper()}] {rep.source_path} ({len(rep.findings)}f: {rules})")
         if result.errors:
             for err in result.errors:
                 print(f"  [ERROR] {err['file']}: {err['error']}", file=sys.stderr)
-        if args.strict and result.errors:
+        if args.strict and (result.errors or result.skipped_files):
+            if result.skipped_files:
+                print("  [INCOMPLETE] Some files were not fully scanned.", file=sys.stderr)
             return 2
         fail_sev = Severity(args.fail_on) if args.fail_on is not None else (policy.fail_on if policy else None)
         if fail_sev is not None and result.exceeds(fail_sev):

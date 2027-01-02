@@ -260,10 +260,9 @@
 
       function scanCompletionStatus(data) {
         let label = "Scanned";
-        if (data.format_name === "archive") {
-          if (data.scan_status === "not_scanned") label = "Not scanned";
-          else if (data.scan_status === "partially_scanned") label = "Partially scanned";
-        }
+        if (data.scan_status === "not_scanned") label = "Not scanned";
+        else if (data.scan_status === "partially_scanned") label = "Partially scanned";
+        else if (data.scan_status === "parse_error") label = "Parse error in";
         return `${label} ${data.filename} (${data.findings.length} finding(s)).`;
       }
 
@@ -341,11 +340,16 @@
         const isNotScanned = data.scan_status === "not_scanned";
         const isPartiallyScanned = data.scan_status === "partially_scanned";
         const isArchive = data.format_name === "archive";
+        const isParseError = data.scan_status === "parse_error";
+        const isIncomplete = isNotScanned || isPartiallyScanned || isParseError;
+        const encryptedZip = isArchive && (data.coverage?.skipped_items || []).some(item => item.reason === "encrypted_entry");
+        const encryptedPdf = data.format_name === "pdf" && isNotScanned && (data.coverage?.skipped_items || []).some(item => item.reason === "encrypted");
+        const label = isParseError ? "PARSE ERROR" : isPartiallyScanned ? "PARTIALLY SCANNED" : "NOT SCANNED";
         addPill(data.filename);
         addPill(`Format: ${data.format_name}`);
-        if (isNotScanned || isPartiallyScanned) {
-          const label = isPartiallyScanned ? "PARTIALLY SCANNED" : "NOT SCANNED";
-          addPill(isArchive ? `${label} — Encrypted ZIP entries` : "NOT SCANNED — Encrypted PDF", "status-warn");
+        if (isIncomplete) {
+          const suffix = encryptedZip ? " — Encrypted ZIP entries" : encryptedPdf ? " — Encrypted PDF" : "";
+          addPill(label + suffix, "status-warn");
         }
         if (!isNotScanned) {
           addPill(`Max: ${data.max_severity.toUpperCase()}`, sevClass(data.max_severity));
@@ -357,12 +361,13 @@
         }
 
         const warnBanner = $("notScannedBanner");
-        if (isNotScanned || isPartiallyScanned) {
-          if (isArchive) {
-            const label = isPartiallyScanned ? "PARTIALLY SCANNED" : "NOT SCANNED";
+        if (isIncomplete) {
+          if (encryptedZip) {
             warnBanner.textContent = `${label}: Encrypted ZIP entries were not inspected — do not treat zero findings as safe. Unlock those entries before scanning.`;
-          } else {
+          } else if (encryptedPdf) {
             warnBanner.textContent = "NOT SCANNED: This PDF is encrypted or password-protected. Text layers were NOT inspected — do not treat zero findings as safe. Unlock the PDF before scanning.";
+          } else {
+            warnBanner.textContent = `${label}: Some or all content was not inspected — do not treat zero findings as safe. See scan notes.`;
           }
           warnBanner.classList.remove("hidden");
         } else {
@@ -370,8 +375,8 @@
         }
 
         const notes = $("benignNotes");
-        if ((!isNotScanned || isArchive) && data.benign_notes && data.benign_notes.length) {
-          notes.textContent = (isArchive && (isNotScanned || isPartiallyScanned) ? "Scan notes: " : "Benign guards: ") + data.benign_notes.join(" · ");
+        if (data.benign_notes && data.benign_notes.length) {
+          notes.textContent = (isIncomplete ? "Scan notes: " : "Benign guards: ") + data.benign_notes.join(" · ");
           notes.classList.remove("hidden");
         } else {
           notes.classList.add("hidden");
@@ -407,14 +412,16 @@
         if (!data.findings.length) {
           const ok = document.createElement("div");
           ok.className = "status";
-          if (isArchive && isNotScanned) {
+          if (encryptedZip && isNotScanned) {
             ok.textContent = "Not scanned (encrypted ZIP entries). Unlock the entries before scanning.";
-          } else if (isPartiallyScanned) {
+          } else if (encryptedZip && isPartiallyScanned) {
             ok.textContent = "No findings in inspected entries; encrypted ZIP entries were not inspected.";
+          } else if (encryptedPdf) {
+            ok.textContent = "Not scanned (encrypted PDF). Unlock the file before scanning.";
+          } else if (isIncomplete) {
+            ok.textContent = "Scan incomplete. No findings reported; see scan notes.";
           } else {
-            ok.textContent = isNotScanned
-              ? "Not scanned (encrypted PDF). Unlock the file before scanning."
-              : "No hidden prompt injections detected.";
+            ok.textContent = "No hidden prompt injections detected.";
           }
           list.appendChild(ok);
         } else {

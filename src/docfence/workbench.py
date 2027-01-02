@@ -313,20 +313,18 @@ def build_ui_payload(path: Path, display_name: str, dpi: int = 115) -> dict[str,
     reg = default_registry()
     parser = reg.resolve_parser(path)
     parsed = parser.parse(path)
-    report = scan_parsed(parsed, registry=reg)
+    report = scan_parsed(parsed, registry=reg, parser_name=parser.name)
     report = replace(report, source_path=safe_name)
 
-    encrypted = bool(report.metadata.get("encrypted"))
-    scan_status = "not_scanned" if encrypted else "scanned"
+    state = report.coverage["state"]
+    scan_status = "partially_scanned" if state == "partial" else state
     raw_len = len(parsed.raw_text)
     clean_len = len(report.sanitized_text)
     diff_truncated = raw_len > MAX_DIFF_CHARS or clean_len > MAX_DIFF_CHARS
-    if report.metadata.get("skipped_encrypted_entries") and report.metadata.get("scanned_files"):
-        scan_status = "partially_scanned"
 
     pages = (
         _render_pdf_pages_for_ui(path, report, dpi=dpi)
-        if report.format_name == "pdf" and not encrypted
+        if report.format_name == "pdf" and state not in ("not_scanned", "parse_error")
         else []
     )
     page_by_num = {p["page"]: p for p in pages}
@@ -374,6 +372,8 @@ def build_ui_payload(path: Path, display_name: str, dpi: int = 115) -> dict[str,
         "filename": safe_name,
         "format_name": report.format_name,
         "scan_status": scan_status,
+        "coverage": report.coverage,
+        "provenance": report.provenance,
         "page_count": report.page_count,
         "rendered_page_count": len(clean_pages),
         "max_severity": report.max_severity.value,
