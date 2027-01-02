@@ -265,6 +265,8 @@ def apply_policy(
             sanitized_text=report.sanitized_text,
             removed_chars=report.removed_chars,
             metadata=dict(report.metadata),
+            parser_name=report.parser_name,
+            detector_names=list(report.detector_names),
         )
 
     kept: list[Finding] = []
@@ -311,6 +313,8 @@ def apply_policy(
         sanitized_text=report.sanitized_text,
         removed_chars=report.removed_chars,
         metadata=dict(report.metadata),
+        parser_name=report.parser_name,
+        detector_names=list(report.detector_names),
     )
 
 
@@ -440,4 +444,6 @@ def filter_by_baseline(
         sanitized_text=report.sanitized_text,
         removed_chars=report.removed_chars,
         metadata=dict(report.metadata),
+        parser_name=report.parser_name,
+        detector_names=list(report.detector_names),
     )

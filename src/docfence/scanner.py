@@ -42,6 +42,37 @@ class DirectoryScanResult:
     errors: list[dict[str, str]] = field(default_factory=list)
     reports: list[ScanReport] = field(default_factory=list)
 
+    @property
+    def coverage(self) -> dict[str, Any]:
+        items = [
+            {**item, "file": rep.source_path}
+            for rep in self.reports
+            for item in rep.coverage["skipped_items"]
+        ]
+        reported_errors = {rep.source_path for rep in self.reports if rep.coverage["state"] == "parse_error"}
+        items.extend(
+            {"reason": "parse_error", "target": err["file"]}
+            for err in self.errors if err["file"] not in reported_errors
+        )
+        states = [rep.coverage["state"] for rep in self.reports]
+        if (self.errors and not self.reports) or (states and all(value == "parse_error" for value in states)):
+            state = "parse_error"
+        elif states and all(value == "not_scanned" for value in states) and not self.errors:
+            state = "not_scanned"
+        elif items or self.errors:
+            state = "partial"
+        else:
+            state = "scanned"
+        return {"state": state, "skipped_items": items}
+
+    @property
+    def provenance(self) -> dict[str, Any]:
+        return {
+            "tool_version": __version__,
+            "parsers": sorted({rep.provenance["parser"] for rep in self.reports}),
+            "detectors": sorted({name for rep in self.reports for name in rep.detector_names}),
+        }
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "tool": "docfence",
@@ -54,6 +85,8 @@ class DirectoryScanResult:
             "total_findings": self.total_findings,
             "max_severity": self.max_severity.value,
             "errors": self.errors,
+            "coverage": self.coverage,
+            "provenance": self.provenance,
             "reports": [r.to_dict() for r in self.reports],
         }
 
@@ -115,7 +148,10 @@ def scan_directory(
             if baseline_fps:
                 rep = filter_by_baseline(rep, baseline_fps, base_dir=target)
             reports.append(rep)
-            if rep.metadata.get("encrypted"):
+            state = rep.coverage["state"]
+            if state == "parse_error":
+                errors.append({"file": str(fp), "error": str(rep.metadata["parse_error"])})
+            elif state != "scanned":
                 skipped_files += 1
             if rep.findings:
                 flagged_files += 1
@@ -131,7 +167,7 @@ def scan_directory(
         flagged_files=flagged_files,
         total_findings=total_findings,
         max_severity=max_sev,
-        fully_scanned_files=len(reports) - skipped_files,
+        fully_scanned_files=sum(rep.coverage["state"] == "scanned" for rep in reports),
         skipped_files=skipped_files,
         errors=errors,
         reports=reports,
@@ -171,6 +207,7 @@ def directory_result_to_sarif(result: DirectoryScanResult) -> dict[str, Any]:
                     }
                 },
                 "results": results,
+                "properties": {"coverage": result.coverage, "provenance": result.provenance},
             }
         ],
     }
@@ -181,7 +218,8 @@ def render_directory_html(result: DirectoryScanResult, output_path: str | Path) 
     rows: list[str] = []
     for rep in result.reports:
         encrypted_entries = rep.metadata.get("skipped_encrypted_entries")
-        if not rep.findings and not encrypted_entries:
+        state = rep.coverage["state"]
+        if not rep.findings and state == "scanned":
             continue
         sev = html.escape(rep.max_severity.value.upper())
         src = html.escape(rep.source_path)
@@ -191,6 +229,10 @@ def render_directory_html(result: DirectoryScanResult, output_path: str | Path) 
             status = "PARTIALLY SCANNED" if rep.metadata.get("scanned_files") else "NOT SCANNED"
             names = html.escape(", ".join(encrypted_entries))
             excerpt = f"<strong>{status}: encrypted ZIP entries not inspected: {names}</strong><br>{excerpt}"
+        elif state != "scanned":
+            status = {"partial": "PARTIALLY SCANNED", "not_scanned": "NOT SCANNED", "parse_error": "PARSE ERROR"}[state]
+            names = html.escape(", ".join(f"{item['reason']}: {item['target']}" for item in rep.coverage["skipped_items"]))
+            excerpt = f"<strong>{status}: {names}</strong><br>{excerpt}"
         rows.append(
             f"<tr><td><strong>{sev}</strong></td><td><code>{src}</code></td>"
             f"<td>{len(rep.findings)}</td><td><code>{rules_str}</code></td><td>{excerpt}</td></tr>"

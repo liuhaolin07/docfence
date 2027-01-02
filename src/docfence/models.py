@@ -6,6 +6,8 @@ from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any
 
+from docfence._version import __version__
+
 
 class Severity(str, Enum):
     """Normalized severity levels ordered from lowest to highest risk."""
@@ -141,6 +143,39 @@ class ScanReport:
     sanitized_text: str
     removed_chars: int
     metadata: dict[str, Any] = field(default_factory=dict)
+    parser_name: str | None = None
+    detector_names: list[str] = field(default_factory=list)
+
+    @property
+    def coverage(self) -> dict[str, Any]:
+        items = [dict(item) for item in self.metadata.get("skipped_items", [])]
+        encrypted_entries = self.metadata.get("skipped_encrypted_entries", [])
+        items.extend({"reason": "encrypted_entry", "target": name} for name in encrypted_entries)
+        if self.metadata.get("parse_error"):
+            state = "parse_error"
+            items.append({"reason": "parse_error", "target": self.source_path})
+        elif self.metadata.get("skipped"):
+            state = "not_scanned"
+            items.append({
+                "reason": "size_limit" if self.format_name == "ipynb" else "skipped",
+                "target": self.source_path,
+            })
+        elif self.metadata.get("encrypted") and not encrypted_entries:
+            state = "not_scanned"
+            items.append({"reason": "encrypted", "target": self.source_path})
+        elif encrypted_entries and not self.metadata.get("scanned_files"):
+            state = "not_scanned"
+        else:
+            state = "partial" if items else "scanned"
+        return {"state": state, "skipped_items": items}
+
+    @property
+    def provenance(self) -> dict[str, Any]:
+        return {
+            "tool_version": __version__,
+            "parser": self.parser_name or self.format_name,
+            "detectors": list(self.detector_names),
+        }
 
     @property
     def max_severity(self) -> Severity:
@@ -163,5 +198,7 @@ class ScanReport:
             "removed_chars": self.removed_chars,
             "benign_notes": self.benign_notes,
             "metadata": self.metadata,
+            "coverage": self.coverage,
+            "provenance": self.provenance,
             "findings": [f.to_dict() for f in self.findings],
         }

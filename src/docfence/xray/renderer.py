@@ -173,6 +173,8 @@ def render_html_report(
     for f in report.findings:
         rows.append(_render_finding_row(f))
     encrypted_entries = report.metadata.get("skipped_encrypted_entries")
+    state = report.coverage["state"]
+    incomplete = state != "scanned"
     archive_warning = ""
     empty_findings = '<tr><td colspan="5" style="text-align:center;color:#4ade80;">No hidden prompt injections detected.</td></tr>'
     if encrypted_entries:
@@ -182,10 +184,17 @@ def render_html_report(
             'Do not treat zero findings as safe.</p>'
         )
         empty_findings = '<tr><td colspan="5" style="color:#fde68a;">No findings reported; encrypted entries were not inspected.</td></tr>'
+    elif incomplete:
+        status = {"partial": "PARTIALLY SCANNED", "not_scanned": "NOT SCANNED", "parse_error": "PARSE ERROR"}[state]
+        archive_warning = (
+            f'<p style="color:#fde68a;">{status}: Some or all content was not inspected. '
+            'Do not treat zero findings as safe.</p>'
+        )
+        empty_findings = '<tr><td colspan="5" style="color:#fde68a;">No findings reported; scan incomplete.</td></tr>'
     findings_html = "\n".join(rows) if rows else empty_findings
 
     benign_html = "".join(f"<li>{html.escape(note)}</li>" for note in report.benign_notes)
-    benign_heading = "Scan Notes" if encrypted_entries else "Benign Guard Notes"
+    benign_heading = "Scan Notes" if incomplete else "Benign Guard Notes"
     benign_section = (
         f'<section class="card"><h2>{benign_heading}</h2><ul>{benign_html}</ul></section>'
         if benign_html
@@ -193,7 +202,7 @@ def render_html_report(
     )
 
     clean_heading = (
-        "Sanitized Text from Inspected Entries" if encrypted_entries else "Sanitized Safe Text (Ready for LLM / RAG)"
+        "Sanitized Text from Inspected Entries" if incomplete else "Sanitized Safe Text (Ready for LLM / RAG)"
     )
     page_html = f"""<!DOCTYPE html>
 <html lang="en">

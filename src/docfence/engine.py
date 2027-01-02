@@ -22,7 +22,7 @@ def scan_file(path: str | Path, registry: PluginRegistry | None = None) -> ScanR
     reg = registry or default_registry()
     parser = reg.resolve_parser(target)
     parsed = parser.parse(target)
-    return _finalize_parsed(parsed, reg)
+    return _finalize_parsed(parsed, reg, parser_name=parser.name)
 
 
 def scan_text(
@@ -48,14 +48,19 @@ def scan_text(
     return _finalize_parsed(parsed, reg)
 
 
-def scan_parsed(parsed: ParsedDocument, registry: PluginRegistry | None = None) -> ScanReport:
+def scan_parsed(
+    parsed: ParsedDocument, registry: PluginRegistry | None = None, *, parser_name: str | None = None
+) -> ScanReport:
     """Finalize an already-parsed document through cross-format detectors and sanitization."""
-    return _finalize_parsed(parsed, registry or default_registry())
+    return _finalize_parsed(parsed, registry or default_registry(), parser_name=parser_name)
 
 
-def _finalize_parsed(parsed: ParsedDocument, reg: PluginRegistry) -> ScanReport:
+def _finalize_parsed(
+    parsed: ParsedDocument, reg: PluginRegistry, *, parser_name: str | None = None
+) -> ScanReport:
     findings = list(parsed.findings)
-    for detector in reg.detectors:
+    detectors = reg.detectors
+    for detector in detectors:
         findings.extend(detector.detect(parsed))
 
     findings.sort(key=lambda f: (-f.severity.rank, f.page or 0, f.rule_id))
@@ -71,6 +76,8 @@ def _finalize_parsed(parsed: ParsedDocument, reg: PluginRegistry) -> ScanReport:
         sanitized_text=sanitized,
         removed_chars=removed,
         metadata=parsed.metadata,
+        parser_name=parser_name or parsed.format_name,
+        detector_names=[detector.name for detector in detectors],
     )
 
 
@@ -134,6 +141,7 @@ def report_to_sarif(report: ScanReport) -> dict[str, Any]:
                     }
                 },
                 "results": results,
+                "properties": {"coverage": report.coverage, "provenance": report.provenance},
             }
         ],
     }
