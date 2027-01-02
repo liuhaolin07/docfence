@@ -62,6 +62,7 @@ docfence = "docfence.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/liuhaolin07/docfence"
+Demo = "https://liuhaolin07.github.io/docfence/demo/"
 Repository = "https://github.com/liuhaolin07/docfence"
 Issues = "https://github.com/liuhaolin07/docfence/issues"
 Changelog = "https://github.com/liuhaolin07/docfence/blob/main/CHANGELOG.md"

@@ -1,5 +1,7 @@
 # DocFence 中文文档
 
+**[🚀 在线体验静态 Demo（无需安装）](https://liuhaolin07.github.io/docfence/demo/)** · [Showcase](SHOWCASE.md)
+
 DocFence 是一款零大模型依赖、纯本地确定性的隐形提示注入 X 光检测与清洗工具，面向 RAG 知识库、AI Agent、浏览器自动化、简历与论文审稿流水线。它比较「人眼所见」与「AI 解析器所读」之间的差异，揪出白底白字、遮挡层、极小字号、页外文本、隐藏 DOM、文档元数据与 Unicode 隐写等载荷，并输出清洗后的安全文本。
 
 ## 快速开始
