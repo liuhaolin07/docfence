@@ -53,10 +53,17 @@ class XmlFeedParser(DocumentParser):
         if root is not None:
             html = HtmlParser()
             for element in root.iter():
+                tag = _local(element.tag)
+                for attr_name, attr_val in element.attrib.items():
+                    attr_local = _local(attr_name)
+                    if attr_local in {"href", "src", "url", "id", "version", "type", "rel"}:
+                        continue
+                    val = (attr_val or "").strip()
+                    if val:
+                        self._score(findings, val, f"attr:{tag}@{attr_local}")
                 text = (element.text or "").strip()
                 if not text:
                     continue
-                tag = _local(element.tag)
                 if tag in _HTML_TAGS and "<" in text:
                     parsed = html.parse_html_string(text, source_path=f"{path}#{tag}")
                     findings.extend(parsed.findings)

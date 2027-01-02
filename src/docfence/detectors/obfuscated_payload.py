@@ -261,16 +261,30 @@ class ObfuscatedPayloadDetector(StealthDetector):
             if score >= 0.45:
                 emit("DF-OBF-005", "spaced_chars", stripped, decoded, score, signals)
 
-        # 6. Leetspeak directives (strict gating; version tags stay benign)
+        # 6. Leetspeak directives (strict gating; URLs, hashes, XML namespaces, and version tags stay benign)
         leet_map = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
+        _url_or_ns_re = re.compile(r"https?://\S+|urn:\S+", re.IGNORECASE)
         for line in text.splitlines():
             stripped = line.strip()
-            mixed = [t for t in stripped.split() if any(c.isalpha() for c in t) and any(c in "013457@$" for c in t)]
+            if not stripped:
+                continue
+            raw_score, _ = _score_plain(stripped)
+            if raw_score >= 0.35:
+                continue
+            scrubbed = _url_or_ns_re.sub(" ", stripped)
+            mixed = [
+                t
+                for t in scrubbed.split()
+                if len(t) < 20
+                and any(c.isalpha() for c in t)
+                and any(c in "013457@$" for c in t)
+                and not re.match(r"^[0-9a-f]{12,}$", t, re.IGNORECASE)
+            ]
             if len(mixed) < 2 or sum(sum(c in "013457@$" for c in t) for t in mixed) < 3:
                 continue
-            decoded = stripped.translate(leet_map)
+            decoded = scrubbed.translate(leet_map)
             score, signals = _score_plain(decoded)
-            if score >= 0.45:
+            if score >= 0.45 and score > raw_score:
                 emit("DF-OBF-006", "leetspeak", stripped, decoded, score, signals)
 
         # 7. Morse-encoded directives

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "docfence"
-version = "0.7.0"
+version = "0.7.1"
 description = "Deterministic X-Ray scanner and sanitizer for hidden prompt injections in PDF, HTML/DOM, DOCX, XLSX, PPTX, ICS, SVG, images, EML, archives, Markdown, and Unicode — zero LLM required."
 readme = "README.md"
 license = { text = "MIT" }

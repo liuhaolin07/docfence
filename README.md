@@ -93,7 +93,7 @@ After checkout, add these steps to a job with `contents: read` and `security-eve
 permissions. The upload runs even when a finding fails the scan.
 
 ```yaml
-- uses: liuhaolin07/docfence@v0.7.0
+- uses: liuhaolin07/docfence@v0.7.1
   with: {paths: docs, fail-on: high}
 - uses: github/codeql-action/upload-sarif@v4
   if: ${{ !cancelled() && hashFiles('docfence.sarif') != '' }}
@@ -109,13 +109,13 @@ No matches produce an empty SARIF report and a successful exit.
 ### pre-commit
 
 Add this to `.pre-commit-config.yaml` and run `pre-commit install`. The hook scans
-staged documents and blocks findings at or above `high`. Pin `v0.7.0` (or a commit SHA)
+staged documents and blocks findings at or above `high`. Pin `v0.7.1` (or a commit SHA)
 for reproducible installs.
 
 ```yaml
 repos:
   - repo: https://github.com/liuhaolin07/docfence
-    rev: v0.7.0
+    rev: v0.7.1
     hooks:
       - id: docfence
 ```
@@ -189,7 +189,7 @@ DocFence is intentionally split into clean plugin slots (`src/docfence/parsers/`
 **DocFence** 是一款零大模型依赖、纯本地确定性的**多模态隐形提示注入 X 光检测与清洗工具**，面向 RAG 知识库、AI Agent、浏览器自动化、简历与论文审稿流水线。
 
 核心特性：
-- **快速安装与 MCP 接入**：已上架 [PyPI](https://pypi.org/project/docfence/)，可直接 `pip install docfence`、`uvx docfence demo --out-dir demo_out` 或以零依赖 stdio MCP Server（`uvx docfence mcp --allow-root /path/to/docs`，含 `docfence_scan_dir`）接入 Claude Desktop / Cursor / Windsurf；另提供可选 `docfence[server]`、`docfence[langchain]`、`docfence[llamaindex]` 扩展，以及 **GitHub Action（`liuhaolin07/docfence@v0.7.0`）** 与 **pre-commit hook** 一键接入 CI。
+- **快速安装与 MCP 接入**：已上架 [PyPI](https://pypi.org/project/docfence/)，可直接 `pip install docfence`、`uvx docfence demo --out-dir demo_out` 或以零依赖 stdio MCP Server（`uvx docfence mcp --allow-root /path/to/docs`，含 `docfence_scan_dir`）接入 Claude Desktop / Cursor / Windsurf；另提供可选 `docfence[server]`、`docfence[langchain]`、`docfence[llamaindex]` 扩展，以及 **GitHub Action（`liuhaolin07/docfence@v0.7.1`）** 与 **pre-commit hook** 一键接入 CI。
 - **PDF 渲染差分可见性证明**：仅移除目标文本并保留底图/矢量遮挡后对比前后像素差分，确定性揪出白底白字、矩形遮挡、`3 Tr` 不可见层、极小字号、页外文本，同时**放行深色底上的正常白字**与**正常扫描件 OCR 透明层**。
 - **多模态、压缩包与混淆检测覆盖**：PDF、HTML/DOM/ARIA（含 `clip-path`/`scale(0)`/透明色）、DOCX、**Excel (`.xlsx`)**、**PowerPoint (`.pptx`)**、**安全递归压缩包（`.zip`/`.tar.gz` 等，阻断 zip-slip 与炸弹）**、SVG/PNG/JPEG/WebP 元数据、**Email/EML**、**日历（`.ics`）**、Markdown、Unicode Tag/GlassWorm/Bidi、**西里尔/希腊同形字与全角 ASCII**，以及 **Base64 / Hex / URL 编码 / ROT13** 混淆指令。
 - **一键显影与清洗**：输出「人眼所见 vs AI 所见」红框 X 光对比 PNG、交互式 HTML 报告、SARIF 2.1.0 以及剥离隐藏载荷后的干净纯文本。

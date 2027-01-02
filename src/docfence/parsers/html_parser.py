@@ -115,7 +115,11 @@ class HtmlParser(DocumentParser):
                     parts = body.split(quote)
                     if len(parts) < 3 or "content" not in parts[0].lower():
                         continue
-                    literal = parts[1].strip()
+                    literal = re.sub(
+                        r"\\([0-9a-fA-F]{1,6})\s?",
+                        lambda m: chr(int(m.group(1), 16)) if int(m.group(1), 16) <= 0x10FFFF else m.group(0),
+                        parts[1].strip(),
+                    )
                     if not literal:
                         continue
                     assess = assess_directive_likelihood(literal)

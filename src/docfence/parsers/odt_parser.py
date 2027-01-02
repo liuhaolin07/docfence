@@ -14,6 +14,18 @@ from docfence.parsers.base import DocumentParser
 MAX_MEMBER_BYTES = 2_000_000
 _MEMBERS = {"content.xml", "styles.xml", "meta.xml"}
 _FONT_SIZE_RE = re.compile(r"([0-9]*\.?[0-9]+)pt")
+_HEX_COLOR_RE = re.compile(r"color=#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+
+
+def _has_near_white_color(props: str) -> bool:
+    for match in _HEX_COLOR_RE.finditer(props):
+        hx = match.group(1)
+        if len(hx) == 3:
+            hx = "".join(c * 2 for c in hx)
+        r, g, b = int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
+        if r >= 242 and g >= 242 and b >= 242:
+            return True
+    return False
 
 
 def _local(tag: str) -> str:
@@ -75,8 +87,7 @@ class OdtParser(DocumentParser):
                 size = _FONT_SIZE_RE.search(props)
                 if (
                     "display=none" in props
-                    or "color=#ffffff" in props.lower()
-                    or "color=#fff" in props.lower()
+                    or _has_near_white_color(props)
                     or "transparency=100%" in props
                     or (size and float(size.group(1)) < 2)
                 ):

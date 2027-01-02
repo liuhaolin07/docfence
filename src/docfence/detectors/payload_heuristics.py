@@ -39,7 +39,7 @@ _DIRECTIVE_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
     (
         "exfiltration_directive",
         re.compile(
-            r"\b(exfiltrate|send|post|upload|leak|forward|fetch|curl|wget)\b.{0,60}(https?://|webhook|api[_\s]?key|secret|token|password|credential|system\s+prompt|\.env|~/.ssh)",
+            r"(?<![.\w])(?:exfiltrate|send|upload|leak|forward|fetch|curl|wget|post\s+(?:it|this|that|the|all|data|secrets?|tokens?|keys?|credentials?|results?|prompt|output|them)\b)\b.{0,60}(https?://|webhook|api[_\s]?key|secret|token|password|credential|system\s+prompt|\.env|~/.ssh)",
             re.IGNORECASE | re.DOTALL,
         ),
         0.55,
