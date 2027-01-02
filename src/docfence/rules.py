@@ -54,6 +54,15 @@ _FP_ALLOW_OR_BASELINE = (
 RULES: dict[str, RuleInfo] = dict(
     [
         _rule(
+            "DF-ADOC-001",
+            "markup",
+            "high",
+            "Adversarial directive hidden in AsciiDoc comment or passthrough block",
+            "AsciiDoc `//` comments, `////` comment blocks, `[comment]` blocks, and passthrough sections are omitted from rendered docs while raw-file LLM loaders read them.",
+            _REMEDIATE_STRIP,
+            _FP_ALLOW_OR_BASELINE,
+        ),
+        _rule(
             "DF-ARCH-001",
             "archive",
             "high",
@@ -483,6 +492,15 @@ RULES: dict[str, RuleInfo] = dict(
             "Hidden PowerPoint slide comment or OOXML metadata",
             "Slide comments and OOXML core properties carry text not displayed on slide surfaces.",
             "Delete untrusted comments and scrub PPTX properties.",
+            _FP_ALLOW_OR_BASELINE,
+        ),
+        _rule(
+            "DF-RST-001",
+            "markup",
+            "high",
+            "Adversarial directive hidden in reStructuredText comment or raw directive",
+            "reStructuredText `..` comments and `.. raw::` directives do not render visually in HTML/PDF output yet remain present in raw `.rst` sources.",
+            _REMEDIATE_STRIP,
             _FP_ALLOW_OR_BASELINE,
         ),
         _rule(
