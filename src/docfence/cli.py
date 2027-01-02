@@ -168,7 +168,7 @@ def _run_init(args: argparse.Namespace) -> int:
     if args.with_baseline:
         result = scan_directory(target_dir)
         baseline_path = target_dir / ".docfence-baseline.json"
-        write_baseline(result.reports, baseline_path)
+        write_baseline(result.reports, baseline_path, base_dir=target_dir)
         print(f"Created {baseline_path} from {result.scanned_files} scanned file(s)")
     return 0
 
@@ -295,9 +295,13 @@ def main(argv: list[str] | None = None) -> int:
             raw_text = args.path.read_text(encoding="utf-8", errors="ignore") if policy.custom_patterns else None
             report = apply_policy(report, policy, raw_text=raw_text)
         if args.baseline is not None:
-            report = filter_by_baseline(report, load_baseline(args.baseline))
+            report = filter_by_baseline(
+                report,
+                load_baseline(args.baseline),
+                base_dir=args.baseline.resolve().parent,
+            )
         if args.write_baseline is not None:
-            write_baseline([report], args.write_baseline)
+            write_baseline([report], args.write_baseline, base_dir=args.write_baseline.resolve().parent)
 
         xray_written: Path | None = None
         if args.xray is not None:
@@ -359,11 +363,11 @@ def main(argv: list[str] | None = None) -> int:
         if result.errors:
             for err in result.errors:
                 print(f"  [ERROR] {err['file']}: {err['error']}", file=sys.stderr)
+        if args.strict and result.errors:
+            return 2
         fail_sev = Severity(args.fail_on) if args.fail_on is not None else (policy.fail_on if policy else None)
         if fail_sev is not None and result.exceeds(fail_sev):
             return 1
-        if args.strict and result.errors:
-            return 2
         return 0
 
     if args.command == "canary":

@@ -59,6 +59,25 @@ def test_scandir_strict_exit_code_and_encrypted_accounting(tmp_path: Path) -> No
     assert cli_main(["scan-dir", str(tmp_path)]) == 0
 
 
+def test_init_with_baseline_and_scan_nested_parity(tmp_path: Path) -> None:
+    nested = tmp_path / "docs" / "sub"
+    nested.mkdir(parents=True)
+    doc = nested / "note.md"
+    doc.write_text(ATTACK, encoding="utf-8")
+
+    # init --with-baseline must suppress nested files on subsequent scan-dir AND single-file scan!
+    assert cli_main(["init", "--dir", str(tmp_path), "--with-baseline"]) == 0
+    bl = tmp_path / ".docfence-baseline.json"
+    assert cli_main(["scan-dir", str(tmp_path), "--baseline", str(bl), "--fail-on", "high"]) == 0
+    assert cli_main(["scan", str(doc), "--baseline", str(bl), "--fail-on", "high"]) == 0
+
+
+def test_strict_exit_code_2_takes_priority_over_findings(tmp_path: Path) -> None:
+    (tmp_path / "bad.pdf").write_bytes(b"")
+    (tmp_path / "attack.md").write_text(ATTACK, encoding="utf-8")
+    assert cli_main(["scan-dir", str(tmp_path), "--fail-on", "high", "--strict"]) == 2
+
+
 def test_scandir_includes_csv_by_default_like_tsv(tmp_path: Path) -> None:
     (tmp_path / "a.csv").write_text("k,v\n1,2\n", encoding="utf-8")
     (tmp_path / "b.tsv").write_text("k\tv\n1\t2\n", encoding="utf-8")

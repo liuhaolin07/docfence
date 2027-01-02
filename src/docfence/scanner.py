@@ -22,6 +22,12 @@ from docfence.registry import PluginRegistry, default_registry
 _COMPOUND_EXTS = (".tar.gz", ".tar.bz2", ".tar.xz")
 
 
+def is_supported_path(path: Path, registry: PluginRegistry | None = None) -> bool:
+    """Return True if `path` matches any compound archive suffix or registered parser extension."""
+    reg = registry or default_registry()
+    return _supported_file(path, reg)
+
+
 @dataclass(slots=True)
 class DirectoryScanResult:
     """Aggregated deterministic result from scanning a directory tree."""

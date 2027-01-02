@@ -11,11 +11,13 @@ from urllib.parse import quote
 
 from docfence import __version__
 from docfence.registry import default_registry
+from docfence.scanner import is_supported_path
 
 from .cli import main as cli
 
+_REGISTRY = default_registry()
 DOCUMENTS: frozenset[str] = frozenset(
-    ext for parser in default_registry().parsers for ext in parser.extensions
+    ext for parser in _REGISTRY.parsers for ext in parser.extensions
 )
 
 
@@ -48,7 +50,7 @@ def _targets(patterns: str) -> list[Path]:
         else:
             matches = [target]
         for path in matches:
-            if path.suffix.lower() not in DOCUMENTS or {".git", ".venv"}.intersection(path.parts):
+            if not is_supported_path(path, _REGISTRY) or {".git", ".venv"}.intersection(path.parts):
                 continue
             # A PR can contain symlinks to files outside the checkout.
             if path.is_file() and _is_safe_path(path, root):

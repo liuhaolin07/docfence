@@ -3,6 +3,16 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.7.3] - 2027-01-02
+
+### Fixed
+- **Unified baseline root across `init --with-baseline`, `scan-dir`, and single-file `scan`** (`src/docfence/cli.py`): passes `base_dir=target_dir` in `init --with-baseline` and `base_dir=args.baseline.resolve().parent` in `scan` so nested paths match consistently across all entrypoints.
+- **Compound archive support across Action & pre-commit** (`src/docfence/scanner.py`, `src/docfence/_batch.py`, `.pre-commit-hooks.yaml`): added shared `is_supported_path()` so GitHub Action matches `.tar.gz`, `.tar.bz2`, `.tar.xz` alongside registry extensions, added `tbz2|txz` to `.pre-commit-hooks.yaml`, and upgraded `tests/test_batch.py` to verify all 8 archive formats end-to-end.
+- **Strict exit-code priority** (`src/docfence/cli.py`): under `scan-dir --strict`, parse errors (`2`) take precedence over threshold findings (`1`).
+
+### Changed
+- **Streamlined `README.md`** and migrated the full format matrix, evaluation tables, and integration details to `docs/formats-and-benchmarks.md`.
+
 ## [0.7.2] - 2027-01-02
 
 ### Fixed
