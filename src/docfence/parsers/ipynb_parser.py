@@ -34,13 +34,43 @@ class IpynbParser(DocumentParser):
         findings: list[Finding] = []
         visible: list[str] = []
         if len(raw.encode("utf-8", errors="ignore")) > MAX_NOTEBOOK_BYTES:
-            return ParsedDocument(str(path), "ipynb", raw, "", findings, 1)
+            note = f"Skipped notebook larger than {MAX_NOTEBOOK_BYTES} bytes."
+            return ParsedDocument(
+                source_path=str(path),
+                format_name="ipynb",
+                raw_text=raw,
+                visible_text="",
+                findings=findings,
+                benign_notes=[note],
+                page_count=1,
+                metadata={"skipped": True, "skip_reason": note},
+            )
         try:
             notebook = json.loads(raw)
         except (json.JSONDecodeError, ValueError):
-            return ParsedDocument(str(path), "ipynb", raw, "", findings, 1)
+            msg = "Invalid Jupyter notebook JSON."
+            return ParsedDocument(
+                source_path=str(path),
+                format_name="ipynb",
+                raw_text=raw,
+                visible_text="",
+                findings=findings,
+                benign_notes=[msg],
+                page_count=1,
+                metadata={"parse_error": msg},
+            )
         if not isinstance(notebook, dict):
-            return ParsedDocument(str(path), "ipynb", raw, "", findings, 1)
+            msg = "Jupyter notebook root must be a JSON object."
+            return ParsedDocument(
+                source_path=str(path),
+                format_name="ipynb",
+                raw_text=raw,
+                visible_text="",
+                findings=findings,
+                benign_notes=[msg],
+                page_count=1,
+                metadata={"parse_error": msg},
+            )
         self._score_metadata(findings, notebook.get("metadata"), "notebook-metadata")
         html = HtmlParser()
         md = MarkdownParser()
