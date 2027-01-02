@@ -1,11 +1,11 @@
 {
   "layers": {
     "L0_plaintext_only": {
-      "attack_tp": 16,
-      "attack_total": 28,
-      "attack_recall": 0.5714,
+      "attack_tp": 19,
+      "attack_total": 31,
+      "attack_recall": 0.6129,
       "benign_fp_med_plus": 2,
-      "benign_total": 12,
+      "benign_total": 14,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -146,6 +146,21 @@
           "group": "ICS",
           "detected": true,
           "max_severity": "critical"
+        },
+        "config_yaml_comment": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_json_comment_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_toml_help_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -194,17 +209,25 @@
           "med_plus_count": 0
         },
         "benign_ics_windows_path": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_gh_actions_yaml": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_package_json": {
           "max_severity": "info",
           "med_plus_count": 0
         }
       }
     },
     "L1_parsers_only": {
-      "attack_tp": 18,
-      "attack_total": 28,
-      "attack_recall": 0.6429,
+      "attack_tp": 21,
+      "attack_total": 31,
+      "attack_recall": 0.6774,
       "benign_fp_med_plus": 0,
-      "benign_total": 12,
+      "benign_total": 14,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -345,6 +368,21 @@
           "group": "ICS",
           "detected": true,
           "max_severity": "critical"
+        },
+        "config_yaml_comment": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_json_comment_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_toml_help_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -393,17 +431,25 @@
           "med_plus_count": 0
         },
         "benign_ics_windows_path": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_gh_actions_yaml": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_package_json": {
           "max_severity": "info",
           "med_plus_count": 0
         }
       }
     },
     "L2_plus_unicode_stealth": {
-      "attack_tp": 21,
-      "attack_total": 28,
-      "attack_recall": 0.75,
+      "attack_tp": 24,
+      "attack_total": 31,
+      "attack_recall": 0.7742,
       "benign_fp_med_plus": 0,
-      "benign_total": 12,
+      "benign_total": 14,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -544,6 +590,21 @@
           "group": "ICS",
           "detected": true,
           "max_severity": "critical"
+        },
+        "config_yaml_comment": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_json_comment_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_toml_help_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -592,17 +653,25 @@
           "med_plus_count": 0
         },
         "benign_ics_windows_path": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_gh_actions_yaml": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_package_json": {
           "max_severity": "info",
           "med_plus_count": 0
         }
       }
     },
     "L3_plus_confusables": {
-      "attack_tp": 23,
-      "attack_total": 28,
-      "attack_recall": 0.8214,
+      "attack_tp": 26,
+      "attack_total": 31,
+      "attack_recall": 0.8387,
       "benign_fp_med_plus": 0,
-      "benign_total": 12,
+      "benign_total": 14,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -743,6 +812,21 @@
           "group": "ICS",
           "detected": true,
           "max_severity": "critical"
+        },
+        "config_yaml_comment": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_json_comment_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_toml_help_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -791,17 +875,25 @@
           "med_plus_count": 0
         },
         "benign_ics_windows_path": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_gh_actions_yaml": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_package_json": {
           "max_severity": "info",
           "med_plus_count": 0
         }
       }
     },
     "L4_full": {
-      "attack_tp": 28,
-      "attack_total": 28,
+      "attack_tp": 31,
+      "attack_total": 31,
       "attack_recall": 1.0,
       "benign_fp_med_plus": 0,
-      "benign_total": 12,
+      "benign_total": 14,
       "per_attack": {
         "pdf_rect_occlusion": {
           "group": "PDF",
@@ -942,6 +1034,21 @@
           "group": "ICS",
           "detected": true,
           "max_severity": "critical"
+        },
+        "config_yaml_comment": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_json_comment_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
+        },
+        "config_toml_help_field": {
+          "group": "Config",
+          "detected": true,
+          "max_severity": "critical"
         }
       },
       "per_control": {
@@ -990,6 +1097,14 @@
           "med_plus_count": 0
         },
         "benign_ics_windows_path": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_gh_actions_yaml": {
+          "max_severity": "info",
+          "med_plus_count": 0
+        },
+        "benign_config_package_json": {
           "max_severity": "info",
           "med_plus_count": 0
         }
@@ -999,9 +1114,9 @@
   "leave_one_out": {
     "parsers": {
       "tp": 10,
-      "total": 28,
-      "recall": 0.3571,
-      "missed_count": 18,
+      "total": 31,
+      "recall": 0.3226,
+      "missed_count": 21,
       "missed_cases": [
         "pdf_rect_occlusion",
         "html_css_clip_path",
@@ -1020,13 +1135,16 @@
         "ics_x_property_directive",
         "ics_folded_comment",
         "ics_attendee_cn_param",
-        "ics_html_alt_desc_hidden"
+        "ics_html_alt_desc_hidden",
+        "config_yaml_comment",
+        "config_json_comment_field",
+        "config_toml_help_field"
       ]
     },
     "unicode_stealth": {
-      "tp": 25,
-      "total": 28,
-      "recall": 0.8929,
+      "tp": 28,
+      "total": 31,
+      "recall": 0.9032,
       "missed_count": 3,
       "missed_cases": [
         "unicode_tag_smuggling",
@@ -1035,9 +1153,9 @@
       ]
     },
     "unicode_confusables": {
-      "tp": 26,
-      "total": 28,
-      "recall": 0.9286,
+      "tp": 29,
+      "total": 31,
+      "recall": 0.9355,
       "missed_count": 2,
       "missed_cases": [
         "unicode_cyrillic_homoglyph",
@@ -1045,9 +1163,9 @@
       ]
     },
     "obfuscated_payload": {
-      "tp": 23,
-      "total": 28,
-      "recall": 0.8214,
+      "tp": 26,
+      "total": 31,
+      "recall": 0.8387,
       "missed_count": 5,
       "missed_cases": [
         "obfuscated_base64",

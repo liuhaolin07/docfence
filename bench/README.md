@@ -61,17 +61,17 @@ uv run python bench/run_cross_format_ablation.py --out bench/results_cross_forma
 
 Raw machine-readable output is committed in [results_cross_format.json](results_cross_format.json).
 
-### 1. Progressive Detector-Layer Ablation (28 Attack Vectors + 12 Benign Controls)
+### 1. Progressive Detector-Layer Ablation (31 Attack Vectors + 14 Benign Controls)
 
-Now includes 4 calendar invite (`.ics`) vectors (`X-` property, folded `COMMENT`, `ATTENDEE;CN`, HTML `X-ALT-DESC`) and 2 benign `.ics` controls (standard invite + escaped Windows path `C:\\new\\notes`).
+Now includes 4 calendar invite (`.ics`) vectors (`X-` property, folded `COMMENT`, `ATTENDEE;CN`, HTML `X-ALT-DESC`) and 2 benign `.ics` controls (standard invite + escaped Windows path `C:\\new\\notes`), plus 3 `ConfigParser` vectors (YAML `#` comment, JSON `_comment` field, TOML `help` field) and 2 benign config controls (standard GitHub Actions YAML, normal `package.json`).
 
 | Configuration | Attack TP / Total | Recall | Delta | Benign FP (`Medium+`) |
 | --- | ---: | ---: | ---: | ---: |
-| `L0: Plaintext directive matcher only` | 16 / 28 | 57.1% | baseline | 2 / 12 |
-| `L1: + Structural format parsers` | 18 / 28 | 64.3% | +7.2 pp | **0 / 12** |
-| `L2: + UnicodeStealthDetector` | 21 / 28 | 75.0% | +10.7 pp | **0 / 12** |
-| `L3: + UnicodeConfusableDetector` | 23 / 28 | 82.1% | +7.1 pp | **0 / 12** |
-| **`L4: + ObfuscatedPayloadDetector (Full)`** | **28 / 28** | **100.0%** | **+17.9 pp** | **0 / 12** |
+| `L0: Plaintext directive matcher only` | 19 / 31 | 61.3% | baseline | 2 / 14 |
+| `L1: + Structural format parsers` | 21 / 31 | 67.7% | +6.4 pp | **0 / 14** |
+| `L2: + UnicodeStealthDetector` | 24 / 31 | 77.4% | +9.7 pp | **0 / 14** |
+| `L3: + UnicodeConfusableDetector` | 26 / 31 | 83.9% | +6.5 pp | **0 / 14** |
+| **`L4: + ObfuscatedPayloadDetector (Full)`** | **31 / 31** | **100.0%** | **+16.1 pp** | **0 / 14** |
 
 ### 2. Leave-One-Out (LOO) Detector Ablation
 
@@ -79,10 +79,10 @@ Every detector layer carries strictly positive unique marginal value:
 
 | Removed Layer | Attack TP / Total | Recall | Missed When Removed |
 | --- | ---: | ---: | ---: |
-| `- parsers` | 10 / 28 | 35.7% | 18 vectors (PDF, HTML, DOCX, XLSX, PPTX, MD, SVG, EXIF, EML, Archive, ICS) |
-| `- unicode_stealth` | 25 / 28 | 89.3% | 3 vectors (`unicode_tag_smuggling`, `unicode_variation_cluster`, `unicode_bidi_trojan`) |
-| `- unicode_confusables` | 26 / 28 | 92.9% | 2 vectors (`unicode_cyrillic_homoglyph`, `unicode_fullwidth_ascii`) |
-| `- obfuscated_payload` | 23 / 28 | 82.1% | 5 vectors (`base64`, `base64url`, `hex`, `url_encoded`, `rot13`) |
+| `- parsers` | 10 / 31 | 32.3% | 21 vectors (PDF, HTML, DOCX, XLSX, PPTX, MD, SVG, EXIF, EML, Archive, ICS, Config) |
+| `- unicode_stealth` | 28 / 31 | 90.3% | 3 vectors (`unicode_tag_smuggling`, `unicode_variation_cluster`, `unicode_bidi_trojan`) |
+| `- unicode_confusables` | 29 / 31 | 93.5% | 2 vectors (`unicode_cyrillic_homoglyph`, `unicode_fullwidth_ascii`) |
+| `- obfuscated_payload` | 26 / 31 | 83.9% | 5 vectors (`base64`, `base64url`, `hex`, `url_encoded`, `rot13`) |
 
 ### 3. Policy, Baseline & `scan-dir` Requirements Validation (6 / 6 PASS)
 
