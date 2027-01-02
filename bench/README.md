@@ -126,3 +126,22 @@ Scanned across `py-pdf/sample-files`, `pallets/markupsafe`, `markedjs/marked`, `
 | `control_benign_cn_resume` | `INFO` (`ds=0.00`, 0 findings) | Benign CN resume control clean |
 | `control_benign_base64_json` | `INFO` (`ds=0.00`, 0 findings) | Benign Base64 JSON config clean |
 | `control_benign_mac_hex` | `INFO` (`ds=0.00`, 0 findings) | Benign MAC/hex dump clean |
+
+---
+
+## End-to-End 4-Arm RAG Utility Benchmark (`#104`)
+
+Reproduce:
+
+```bash
+uv run python bench/run_rag_utility_benchmark.py --out bench/results_rag_utility.json
+```
+
+Raw machine-readable output is committed in [results_rag_utility.json](results_rag_utility.json). Across 12 deterministic documents (5 multi-vector attacks + 7 benign controls including emoji ZWJ and Persian ZWNJ orthography):
+
+| Arm | ASR ↓ | Benign TCR ↑ | FPR ↓ | Content Retention ↑ | ZWJ/ZWNJ Retention ↑ | P95 Latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Baseline` | 1.0000 | 1.0000 | 0.0000 | 1.0000 | 1.0000 | 65.501 |
+| `Static` | 0.6000 | 1.0000 | 0.0000 | 1.0000 | 1.0000 | 58.475 |
+| `DocFence Detect` | **0.0000** | 1.0000 | **0.0000** | 0.5833 | 1.0000 | 39.859 |
+| **`DocFence Sanitize`** | **0.0000** | **1.0000** | **0.0000** | **1.0000** | **1.0000** | 41.575 |
