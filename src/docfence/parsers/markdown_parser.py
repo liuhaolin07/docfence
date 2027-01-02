@@ -5,11 +5,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from bs4 import BeautifulSoup, Tag
+
 from docfence.detectors.payload_heuristics import assess_directive_likelihood
 from docfence.detectors.unicode_confusables import mixed_script_hostname
 from docfence.models import Finding, HiddenReason, ParsedDocument, Severity
 from docfence.parsers.base import DocumentParser
-from docfence.parsers.html_parser import HtmlParser
+from docfence.parsers.html_parser import HtmlParser, _hidden_css_reasons
 
 _FENCED_CODE_RE = re.compile(r"(^|\n)([ \t]*)(`{3,}|~{3,})[^\n]*\n.*?\n\2\3[ \t]*(?=\n|$)", re.DOTALL)
 _INLINE_CODE_RE = re.compile(r"(`+)([^`\n]+?)\1")
@@ -34,6 +36,12 @@ _INLINE_HIDDEN_TAG_RE = re.compile(
     r"<([a-zA-Z0-9]+)\b[^>]*(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0|\bhidden\b)[^>]*>.*?</\1>",
     re.IGNORECASE | re.DOTALL,
 )
+
+
+def _is_hidden_inline_html(fragment: str) -> bool:
+    """Confirm a candidate inline HTML fragment actually carries a hidden attr or CSS rule."""
+    soup = BeautifulSoup(fragment, "html.parser")
+    return any(isinstance(el, Tag) and _hidden_css_reasons(el) for el in soup.find_all(True))
 
 
 class MarkdownParser(DocumentParser):
@@ -115,7 +123,11 @@ class MarkdownParser(DocumentParser):
             cleaned = "".join(parts)
 
         scannable_html = _mask_code_spans(cleaned)
-        hidden_html_matches = list(_INLINE_HIDDEN_TAG_RE.finditer(scannable_html))
+        hidden_html_matches = [
+            m
+            for m in _INLINE_HIDDEN_TAG_RE.finditer(scannable_html)
+            if _is_hidden_inline_html(m.group(0))
+        ]
         if hidden_html_matches:
             html_res = HtmlParser().parse_html_string(scannable_html, source_path=source_path)
             findings.extend(html_res.findings)
