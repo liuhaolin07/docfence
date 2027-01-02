@@ -203,7 +203,12 @@ def build_parser() -> argparse.ArgumentParser:
     scandir_cmd.add_argument("--policy", type=Path, default=None, help="Path to .docfence.toml/.json policy file")
     scandir_cmd.add_argument("--baseline", type=Path, default=None, help="Suppress findings listed in baseline JSON")
     scandir_cmd.add_argument("--write-baseline", type=Path, default=None, help="Write accepted finding fingerprints JSON")
-    scandir_cmd.add_argument("--include-text", action="store_true", help="Also scan .txt/.log/.csv files")
+    scandir_cmd.add_argument("--include-text", action="store_true", help="Also scan plain-text .txt/.log files")
+    scandir_cmd.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit with code 2 when any file fails to parse (distinct from exit code 1 for findings)",
+    )
     scandir_cmd.add_argument("--html", type=Path, default=None, help="Write HTML summary dashboard")
     scandir_cmd.add_argument("--sarif", dest="sarif_out", type=Path, default=None, help="Write combined SARIF 2.1.0 report")
     scandir_cmd.add_argument("--json", dest="as_json", action="store_true", help="Output machine-readable JSON")
@@ -332,7 +337,7 @@ def main(argv: list[str] | None = None) -> int:
             include_text_files=args.include_text,
         )
         if args.write_baseline is not None:
-            write_baseline(result.reports, args.write_baseline)
+            write_baseline(result.reports, args.write_baseline, base_dir=args.directory)
         if args.html is not None:
             render_directory_html(result, args.html)
         if args.sarif_out is not None:
@@ -343,16 +348,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"DocFence v{__version__} — Directory Scan")
             print(f"  Root    : {result.root_dir}")
             print(
-                f"  Summary : scanned={result.scanned_files} flagged={result.flagged_files} "
+                f"  Summary : scanned={result.scanned_files} full={result.fully_scanned_files} "
+                f"skipped={result.skipped_files} flagged={result.flagged_files} "
                 f"findings={result.total_findings} max={result.max_severity.value.upper()} errors={len(result.errors)}"
             )
             for rep in result.reports:
                 if rep.findings:
                     rules = ", ".join(sorted({f.rule_id for f in rep.findings}))
                     print(f"  - [{rep.max_severity.value.upper()}] {rep.source_path} ({len(rep.findings)}f: {rules})")
+        if result.errors:
+            for err in result.errors:
+                print(f"  [ERROR] {err['file']}: {err['error']}", file=sys.stderr)
         fail_sev = Severity(args.fail_on) if args.fail_on is not None else (policy.fail_on if policy else None)
         if fail_sev is not None and result.exceeds(fail_sev):
             return 1
+        if args.strict and result.errors:
+            return 2
         return 0
 
     if args.command == "canary":

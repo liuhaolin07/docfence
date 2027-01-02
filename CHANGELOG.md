@@ -3,6 +3,16 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.7.2] - 2027-01-02
+
+### Fixed
+- **Single-source Action extension list** (`src/docfence/_batch.py`): derived `DOCUMENTS` directly from `default_registry().parsers` (all 40 extensions, replacing the stale 15-extension hardcoded set), with a contract assertion in `tests/test_batch.py`.
+- **Relative-path baseline fingerprints** (`src/docfence/policy.py`, `src/docfence/scanner.py`, `src/docfence/cli.py`): `finding_fingerprint()`, `write_baseline()`, and `filter_by_baseline()` now scope fingerprints by project-relative path when `base_dir` is provided so identical filenames in different folders no longer suppress each other.
+- **Explicit parse-error & encrypted-PDF accounting** (`src/docfence/scanner.py`, `src/docfence/cli.py`): added `fully_scanned_files` and `skipped_files` (counting encrypted PDFs separately from inspected documents), logged parse errors to `stderr`, and added `docfence scan-dir --strict` returning exit code `2` on parse errors (distinct from `1` for findings).
+- **Context-aware Unicode sanitization** (`src/docfence/sanitizer.py`): stopped stripping lone `U+200D` (ZWJ) and `U+200C` (ZWNJ) so normal Emoji sequences and Persian/Indic text stay intact; anomalous zero-width clusters (`>= 4`) and unconditional smuggling/Bidi controls remain stripped.
+- **Consistent CSV/TSV directory scanning** (`src/docfence/scanner.py`): stopped excluding `.csv` when `include_text_files=False` (only plain-text `.txt`/`.log` are skipped by default).
+- **Documentation rigor** (`README.md`): replaced "mathematically proves" with deterministic differential-rendering visibility wording (dependent on configured DPI and threshold), and refreshed `bench/results_cross_format.json` metrics.
+
 ## [0.7.1] - 2027-01-02
 
 ### Fixed
