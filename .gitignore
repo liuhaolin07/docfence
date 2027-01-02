@@ -11,6 +11,7 @@ build/
 .mypy_cache/
 *.png
 *.html
+!src/docfence/ui.html
 !docs/assets/*.png
 .DS_Store
 Thumbs.db

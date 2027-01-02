@@ -3,6 +3,19 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.8.0] - 2027-01-02
+
+### Added
+- **Local Visual X-Ray Workbench (`docfence ui`)** (`src/docfence/workbench.py`, `src/docfence/ui.html`, `src/docfence/server.py`, `src/docfence/cli.py`):
+  - One-command local web UI (`pip install "docfence[server]"` then `docfence ui`) reusing FastAPI and DocFence's deterministic engine with zero external CDNs, no database, and no cloud uploads.
+  - Strictly scoped 6-feature MVP: drag-and-drop file scanning (PDF + all 40 extensions, max 10 MiB), side-by-side Human View vs. X-Ray page viewer, click-to-highlight alert bounding boxes, raw vs. sanitized text diff view, one-click downloads (clean `.txt`, JSON, SARIF 2.1.0, HTML report), and **3 built-in zero-upload demos** (`resume_stealth`, `paper_ocr_tiny`, `html_css_unicode`).
+  - Added endpoints `GET /`, `GET /api/demos`, `POST /api/demo/{demo_id}`, and `POST /api/scan-ui` while preserving `/healthz` and `/scan`.
+  - Added default-CI tests in `tests/test_workbench.py` (no FastAPI required) and endpoint tests in `tests/test_server.py`.
+
+### Fixed
+- **HTTP `/scan` JSON payload** (`src/docfence/server.py`): included `sanitized_text` in non-SARIF `/scan` responses (fixing `tests/test_server.py` when run with the `server` extra while keeping `ScanReport.to_dict()` compact for CLI JSON output).
+- **Packaging `ui.html`** (`.gitignore`, `pyproject.toml`): negated `*.html` for `src/docfence/ui.html` and added explicit hatchling wheel `force-include` and sdist `include` rules so the workbench asset ships inside both wheels and sdists.
+
 ## [0.7.3] - 2027-01-02
 
 ### Fixed

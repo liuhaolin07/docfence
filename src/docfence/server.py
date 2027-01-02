@@ -15,12 +15,15 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.responses import HTMLResponse
 
 from docfence import __version__
 from docfence.engine import report_to_sarif, scan_file
+from docfence.workbench import build_ui_payload, generate_demo_bytes, list_demos
 
 DEFAULT_MAX_BYTES = 10 * 1024 * 1024
 _SUFFIX_RE = re.compile(r"^\.[a-z0-9]{1,10}$")
+_UI_HTML_PATH = Path(__file__).with_name("ui.html")
 
 
 def _safe_suffix(filename: str | None) -> str:
@@ -32,9 +35,58 @@ def _safe_suffix(filename: str | None) -> str:
 def create_app(max_bytes: int = DEFAULT_MAX_BYTES) -> FastAPI:
     app = FastAPI(title="DocFence", version=__version__)
 
+    @app.get("/", response_class=HTMLResponse)
+    def workbench_index() -> HTMLResponse:
+        return HTMLResponse(_UI_HTML_PATH.read_text(encoding="utf-8"))
+
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok", "version": __version__}
+
+    @app.get("/api/demos")
+    def api_demos() -> dict[str, Any]:
+        return {"version": __version__, "demos": list_demos()}
+
+    @app.post("/api/demo/{demo_id}")
+    def api_run_demo(demo_id: str) -> dict[str, Any]:
+        try:
+            filename, data = generate_demo_bytes(demo_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                delete=False, suffix=_safe_suffix(filename), prefix="docfence-demo-"
+            ) as handle:
+                handle.write(data)
+                tmp_path = Path(handle.name)
+            return build_ui_payload(tmp_path, display_name=filename)
+        finally:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+
+    @app.post("/api/scan-ui")
+    async def api_scan_ui(file: Annotated[UploadFile, File()]) -> dict[str, Any]:
+        data = await file.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise HTTPException(status_code=413, detail=f"file exceeds {max_bytes} bytes")
+        if not data:
+            raise HTTPException(status_code=400, detail="empty file")
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                delete=False, suffix=_safe_suffix(file.filename), prefix="docfence-ui-"
+            ) as handle:
+                handle.write(data)
+                tmp_path = Path(handle.name)
+            return build_ui_payload(tmp_path, display_name=Path(file.filename or "upload").name)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"scan failed: {exc}") from exc
+        finally:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
 
     @app.post("/scan")
     async def scan(
@@ -61,7 +113,11 @@ def create_app(max_bytes: int = DEFAULT_MAX_BYTES) -> FastAPI:
         finally:
             if tmp_path is not None:
                 tmp_path.unlink(missing_ok=True)
-        return report_to_sarif(report) if output == "sarif" else report.to_dict()
+        if output == "sarif":
+            return report_to_sarif(report)
+        payload = report.to_dict()
+        payload["sanitized_text"] = report.sanitized_text
+        return payload
 
     return app
 

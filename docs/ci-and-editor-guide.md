@@ -25,7 +25,7 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v4
-      - uses: liuhaolin07/docfence@v0.7.3
+      - uses: liuhaolin07/docfence@v0.8.0
         with:
           paths: docs
           fail-on: high
@@ -92,7 +92,7 @@ Add DocFence to `.pre-commit-config.yaml` and install the hook:
 ```yaml
 repos:
   - repo: https://github.com/liuhaolin07/docfence
-    rev: v0.7.3
+    rev: v0.8.0
     hooks:
       - id: docfence
 ```
@@ -103,14 +103,14 @@ pre-commit install
 
 The hook scans staged documents (PDF, DOCX, HTML, Markdown, SVG, images,
 EML, text) and blocks the commit on findings at or above `high` — that
-threshold is the hook's shipped default. Pin `v0.7.3` (or a commit SHA)
+threshold is the hook's shipped default. Pin `v0.8.0` (or a commit SHA)
 for reproducible installs. To change the threshold, override the hook
 arguments, keeping the trailing `--` so filenames are passed through:
 
 ```yaml
 repos:
   - repo: https://github.com/liuhaolin07/docfence
-    rev: v0.7.3
+    rev: v0.8.0
     hooks:
       - id: docfence
         args: [--fail-on, medium, --]
