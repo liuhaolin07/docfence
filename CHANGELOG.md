@@ -3,6 +3,17 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.8.2] - 2027-01-02
+
+### Fixed
+- **Compound archive extensions on HTTP upload** (`src/docfence/server.py`): `_safe_suffix()` now preserves `.tar.gz`, `.tar.bz2`, and `.tar.xz` using shared `_COMPOUND_EXTS` so uploaded `.tar.gz` bundles parse as archives instead of plain text.
+- **Exported report filenames** (`src/docfence/workbench.py`, `src/docfence/server.py`): rewrote `report.source_path` to the sanitized original basename before exporting JSON, SARIF, and HTML reports (eliminating random temp filenames in downloads).
+- **On-demand rendering of alerted pages beyond page 8** (`src/docfence/workbench.py`): renders the first 8 pages plus all alerted pages (up to 20 total rendered pages) and reports `rendered_page_count` vs. `page_count` in the UI toolbar.
+- **Explicit `NOT SCANNED` state for encrypted PDFs** (`src/docfence/workbench.py`, `src/docfence/ui.html`): surfaces `scan_status: "not_scanned"`, an amber warning pill/banner, and accurate empty-findings text instead of appearing clean (`INFO`).
+- **Diff preview truncation notice** (`src/docfence/workbench.py`, `src/docfence/ui.html`): exposes `diff_truncated`, `raw_text_length`, and `sanitized_text_length`, displaying a warning banner whenever documents exceed the 12,000-character preview cap.
+- **Single-pass parsing in workbench** (`src/docfence/engine.py`, `src/docfence/workbench.py`): added `scan_parsed()` so `build_ui_payload()` parses each uploaded file once instead of twice.
+- **Real scanned background + `3 Tr` OCR layer in `paper_ocr_tiny` demo** (`src/docfence/workbench.py`): replaced plain vector text with a full-page raster paper image plus genuine `render_mode=3` searchable OCR text so the demo genuinely exercises and logs the benign OCR guard while still flagging tiny and off-page payloads.
+
 ## [0.8.1] - 2027-01-02
 
 ### Improved

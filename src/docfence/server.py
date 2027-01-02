@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse
 
 from docfence import __version__
 from docfence.engine import report_to_sarif, scan_file
+from docfence.scanner import _COMPOUND_EXTS
 from docfence.workbench import build_ui_payload, generate_demo_bytes, list_demos
 
 DEFAULT_MAX_BYTES = 10 * 1024 * 1024
@@ -27,9 +28,20 @@ _UI_HTML_PATH = Path(__file__).with_name("ui.html")
 
 
 def _safe_suffix(filename: str | None) -> str:
-    """Return a sanitized extension; never trust the client-supplied name."""
-    suffix = Path(filename or "").suffix.lower()
+    """Return a sanitized extension (preserving compound archive suffixes); never trust paths."""
+    low_name = Path(filename or "").name.lower()
+    for compound in _COMPOUND_EXTS:
+        if low_name.endswith(compound):
+            return compound
+    suffix = Path(low_name).suffix.lower()
     return suffix if _SUFFIX_RE.match(suffix) else ".bin"
+
+
+def _safe_display_name(filename: str | None, fallback: str = "upload") -> str:
+    """Return a basename stripped of control characters for reports and downloads."""
+    base = Path(filename or fallback).name.replace("\\", "_").replace("/", "_")
+    cleaned = re.sub(r"[\x00-\x1f\x7f]+", "", base).strip()
+    return cleaned[:180] or fallback
 
 
 def create_app(max_bytes: int = DEFAULT_MAX_BYTES) -> FastAPI:
@@ -79,7 +91,7 @@ def create_app(max_bytes: int = DEFAULT_MAX_BYTES) -> FastAPI:
             ) as handle:
                 handle.write(data)
                 tmp_path = Path(handle.name)
-            return build_ui_payload(tmp_path, display_name=Path(file.filename or "upload").name)
+            return build_ui_payload(tmp_path, display_name=_safe_display_name(file.filename))
         except HTTPException:
             raise
         except Exception as exc:
@@ -106,6 +118,8 @@ def create_app(max_bytes: int = DEFAULT_MAX_BYTES) -> FastAPI:
                 handle.write(data)
                 tmp_path = Path(handle.name)
             report = scan_file(tmp_path)
+            safe_name = _safe_display_name(file.filename)
+            report.source_path = safe_name
         except HTTPException:
             raise
         except Exception as exc:  # structured error, no stack trace leak
