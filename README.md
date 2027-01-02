@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](pyproject.toml)
 
-English | [中文文档](docs/README_ZH.md) | [Formats & Benchmarks](docs/formats-and-benchmarks.md) | [CI Guide](docs/ci-and-editor-guide.md)
+English | [中文文档](docs/README_ZH.md) | [Static Demo](docs/demo/index.html) | [Showcase](docs/SHOWCASE.md) | [Formats & Benchmarks](docs/formats-and-benchmarks.md) | [CI Guide](docs/ci-and-editor-guide.md)
 
 ![DocFence Local Visual X-Ray Workbench](docs/assets/workbench_demo.png)
 
@@ -49,7 +49,7 @@ On **2,256 real public files** (`posquit0/Awesome-CV`, `karpathy/micrograd`, `pa
 | **Local Visual Workbench** | `pip install "docfence[server]"` → `docfence ui` ([guide](docs/server.md)) |
 | **Python SDK** | `from docfence import scan_file, scan_text, scan_directory` |
 
-> **Full docs:** [Formats, Detectors & Benchmarks](docs/formats-and-benchmarks.md) · [CI & Editor Guide](docs/ci-and-editor-guide.md) · [Roadmap](docs/roadmap.md) · [中文文档](docs/README_ZH.md)
+> **Full docs:** [Pre-Computed Static Demo](docs/demo/index.html) · [Showcase & Adoption](docs/SHOWCASE.md) · [Formats, Detectors & Benchmarks](docs/formats-and-benchmarks.md) · [CI & Editor Guide](docs/ci-and-editor-guide.md) · [Roadmap](docs/roadmap.md) · [中文文档](docs/README_ZH.md)
 
 ## Ethics & Contributing
 

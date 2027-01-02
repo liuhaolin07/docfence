@@ -12,6 +12,7 @@ build/
 *.png
 *.html
 !src/docfence/ui.html
+!docs/demo/index.html
 !docs/assets/*.png
 .DS_Store
 Thumbs.db
