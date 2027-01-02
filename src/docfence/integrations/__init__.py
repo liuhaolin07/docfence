@@ -1,7 +1,7 @@
-"""Optional LangChain and LlamaIndex safe document loaders.
+"""Optional LangChain, LlamaIndex, and MarkItDown safe document loaders/wrappers.
 
-The heavy frameworks are imported lazily inside ``load()`` so importing
-this module never requires them. Policies:
+The heavy frameworks are imported lazily inside ``load()`` / ``convert()`` so
+importing this module never requires them. Policies:
 
 - ``sanitize``: pass ``sanitized_text`` (hidden spans stripped).
 - ``warn``: pass sanitized text and attach findings metadata.
@@ -11,6 +11,8 @@ this module never requires them. Policies:
 
 from __future__ import annotations
 
+import io
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -86,4 +88,68 @@ class DocFenceLlamaIndexReader(_SafeLoader):
         return [Document(text=text, metadata=metadata)]
 
 
-__all__ = ["DocFenceLangChainLoader", "DocFenceLlamaIndexReader", "DocFenceRejectedError", "Policy"]
+@dataclass(slots=True)
+class DocFenceMarkItDownResult:
+    """Converted Markdown payload paired with DocFence metadata and ScanReport."""
+
+    text_content: str
+    metadata: dict[str, Any]
+    report: ScanReport
+
+
+class DocFenceMarkItDown:
+    """Opt-in pre-ingestion sanitization wrapper around ``markitdown.MarkItDown``.
+
+    Supports both ``DocFenceMarkItDown(path, policy=...).convert()`` and
+    reusable ``DocFenceMarkItDown(policy=...).convert(path)`` call styles.
+    """
+
+    def __init__(
+        self,
+        file_path: str | Path | None = None,
+        policy: Policy = "sanitize",
+        threshold: Severity = Severity.HIGH,
+        converter: Any | None = None,
+    ) -> None:
+        if policy not in ("sanitize", "warn", "reject"):
+            raise ValueError(f"unknown policy: {policy!r}")
+        self.file_path = Path(file_path) if file_path is not None else None
+        self.policy = policy
+        self.threshold = threshold
+        self._converter = converter
+
+    def convert(self, source: str | Path | None = None) -> DocFenceMarkItDownResult:
+        """Scan ``source`` with DocFence, enforce policy, and convert via MarkItDown."""
+        target = Path(source) if source is not None else self.file_path
+        if target is None:
+            raise ValueError("A file path must be provided to DocFenceMarkItDown or convert().")
+
+        from markitdown import MarkItDown, StreamInfo
+
+        report = scan_file(target)
+        if self.policy == "reject" and report.max_severity.rank >= self.threshold.rank:
+            raise DocFenceRejectedError(report)
+        metadata = _metadata(report) if self.policy == "warn" else {"source": report.source_path}
+
+        converter = self._converter if self._converter is not None else MarkItDown()
+        stream = io.BytesIO(report.sanitized_text.encode("utf-8"))
+        stream_info = StreamInfo(extension=".txt")
+        converted = converter.convert_stream(stream, stream_info=stream_info)
+        text_content = getattr(converted, "text_content", None)
+        if text_content is None:
+            text_content = getattr(converted, "markdown", str(converted))
+        return DocFenceMarkItDownResult(
+            text_content=text_content,
+            metadata=metadata,
+            report=report,
+        )
+
+
+__all__ = [
+    "DocFenceLangChainLoader",
+    "DocFenceLlamaIndexReader",
+    "DocFenceMarkItDown",
+    "DocFenceMarkItDownResult",
+    "DocFenceRejectedError",
+    "Policy",
+]

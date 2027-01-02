@@ -52,6 +52,9 @@ langchain = [
 llamaindex = [
   "llama-index-core>=0.11",
 ]
+markitdown = [
+  "markitdown>=0.1.0",
+]
 dev = [
   "pytest>=8.0.0",
   "ruff>=0.6.0",
