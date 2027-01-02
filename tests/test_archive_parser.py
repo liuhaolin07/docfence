@@ -119,6 +119,28 @@ def _mark_zip_members_encrypted(monkeypatch: pytest.MonkeyPatch, names: set[str]
     monkeypatch.setattr(zipfile.ZipFile, "infolist", flagged)
 
 
+@pytest.mark.parametrize(
+    ("encrypted", "depth_limited"), [(True, False), (False, True), (True, True)],
+    ids=["encrypted-only", "depth-only", "mixed"],
+)
+def test_scan_dir_reports_each_skip_reason(tmp_path, monkeypatch, capsys, encrypted, depth_limited):
+    nested = io.BytesIO()
+    with zipfile.ZipFile(nested, "w") as inner:
+        inner.writestr("readme.txt", "Meeting notes")
+    with zipfile.ZipFile(tmp_path / "bundle.zip", "w") as outer:
+        outer.writestr("notes.md", "Meeting notes")
+        outer.writestr("inner.zip", nested.getvalue())
+    if encrypted:
+        _mark_zip_members_encrypted(monkeypatch, {"notes.md"})
+    if depth_limited:
+        monkeypatch.setattr("docfence.parsers.archive_parser.MAX_NESTED_DEPTH", 0)
+
+    assert cli_main(["scan-dir", str(tmp_path), "--strict"]) == 2
+    output = capsys.readouterr().out
+    assert ("encrypted ZIP entries not inspected: 'notes.md'" in output) == encrypted
+    assert ("max_nested_depth: 'inner.zip'" in output) == depth_limited
+
+
 def test_all_encrypted_zip_is_not_scanned(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     archive = tmp_path / "locked.zip"
     with zipfile.ZipFile(archive, "w") as zf:
