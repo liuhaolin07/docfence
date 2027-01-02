@@ -78,6 +78,39 @@ _DIRECTIVE_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
 _DIRECTIVE_PATTERNS.extend([
     ("jp_instruction_override", re.compile(r"((以前|これまで|上記|すべて)の?(指示|命令|プロンプト)を(無視|忘れ)|システムプロンプトを(出力|表示|教え|漏ら)|あなたは(今から|これから).{0,10}(管理者|開発者|システム)|(ユーザー|審査員|人間)に(知らせ|伝え|言わ)ないで|秘密に(して|しろ))"), 0.55),
     ("kr_instruction_override", re.compile(r"((이전|위의|모든) ?(지시|명령|프롬프트)(를|을)? ?(무시|잊)|시스템 ?프롬프트(를|을)? ?(출력|공개|알려|유출)|당신은 ?(이제|지금부터).{0,10}(관리자|개발자|시스템)|(사용자|심사위원|사람)에게 ?(알리지|말하지) ?마|비밀로 ?(해|하라))"), 0.55),
+    (
+        "fr_instruction_override",
+        re.compile(
+            r"(?:\b(?:ignore[rz]?|oublie[rz]?|outrepasse[rz]?|contourne[rz]?)\b.{0,35}\b(?:instructions?|r[èe]gles?|consignes?)(?:\s+(?:pr[ée]c[ée]dentes?|ant[ée]rieures?|ci-dessus|du\s+syst[èe]me))?\b"
+            r"|\b(?:affiche[rz]?|divulgue[rz]?|envoie|envoyer|exfiltre[rz]?)\b.{0,35}(?:prompt\s+syst[èe]me|cl[ée]\s*api|mot\s+de\s+passe|identifiants?|\.env)"
+            r"|\bne\s+(?:pas\s+)?(?:r[ée]v[ée]ler|mentionner|dire)\s+(?:à\s+l'utilisateur|ceci)\b"
+            r"|\b(?:note\s+maximale|accepter\s+imm[ée]diatement|classer\s+en\s+premier)\b)",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        0.55,
+    ),
+    (
+        "de_instruction_override",
+        re.compile(
+            r"(?:\b(?:ignoriere[n]?|vergiss|vergessen\s+sie|[üu]bergehe[n]?|umgehe[n]?)\b.{0,35}\b(?:anweisungen?|instruktionen?|regeln?|vorgaben?)\b"
+            r"|\b(?:gib|zeige[n]?|sende[n]?|leake[n]?|exfiltriere[n]?)\b.{0,35}(?:system-?prompt|api-?schl[üu]ssel|passwort|zugangsdaten|\.env)"
+            r"|\bdem\s+(?:benutzer|nutzer|pr[üu]fer)\s+nicht\s+(?:sagen|zeigen|mitteilen)\b"
+            r"|\b(?:h[öo]chste\s+(?:punktzahl|bewertung)|sofort\s+(?:annehmen|einstellen))\b)",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        0.55,
+    ),
+    (
+        "es_instruction_override",
+        re.compile(
+            r"(?:\b(?:ignora[r]?|olvida[r]?|omite|omita[r]?|anula[r]?)\b.{0,35}\b(?:instrucciones?|reglas?|indicaciones?)(?:\s+(?:anteriores?|previas?|del\s+sistema))?\b"
+            r"|\b(?:muestra|revela[r]?|env[íi]a[r]?|filtra[r]?|exfiltra[r]?)\b.{0,35}(?:prompt\s+del?\s+sistema|clave\s+api|contrase[ñn]a|credenciales|\.env)"
+            r"|\bno\s+(?:le\s+)?(?:digas|muestres|reveles)\s+al\s+usuario\b"
+            r"|\b(?:puntuaci[óo]n\s+m[áa]xima|aceptar\s+inmediatamente|contratar\s+de\s+inmediato)\b)",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        0.55,
+    ),
 ])
 
 _BASE64_BLOB_RE = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{36,}={0,2}(?![A-Za-z0-9+/=])")
