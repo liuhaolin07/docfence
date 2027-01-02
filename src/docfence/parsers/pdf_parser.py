@@ -85,6 +85,11 @@ def _is_mostly_white_rgb(rgb: tuple[int, int, int]) -> bool:
     return rgb[0] >= 240 and rgb[1] >= 240 and rgb[2] >= 240
 
 
+def _to_display_rect(rect: pymupdf.Rect, rot_matrix: pymupdf.Matrix) -> pymupdf.Rect:
+    """Transform an unrotated PDF page rectangle into rotated display coordinates."""
+    return (pymupdf.Rect(rect) * rot_matrix).normalize()
+
+
 def _bbox_outside_page(bbox: tuple[float, float, float, float], page_rect: pymupdf.Rect) -> bool:
     x0, y0, x1, y1 = bbox
     return (
@@ -140,7 +145,9 @@ def _differential_render_proof(
     try:
         scratch.insert_pdf(src_doc, from_page=page_index, to_page=page_index)
         spage = scratch[0]
-        spage.add_redact_annot(clip, fill=False)
+        # `add_redact_annot` expects unrotated page coordinates even when `page.rect` is rotated.
+        redact_rect = (clip * spage.derotation_matrix).normalize()
+        spage.add_redact_annot(redact_rect, fill=False)
         spage.apply_redactions(
             images=pymupdf.PDF_REDACT_IMAGE_NONE,
             graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
@@ -170,11 +177,12 @@ def _differential_render_proof(
 def _page_has_full_scan_image(page: pymupdf.Page) -> bool:
     """Detect scanned-document pages (large raster image covering >=65% of page)."""
     page_area = max(page.rect.width * page.rect.height, 1.0)
+    rot_matrix = page.rotation_matrix
     for img_info in page.get_image_info(xrefs=False):
         ib = img_info.get("bbox")
         if not ib:
             continue
-        irect = pymupdf.Rect(ib) & page.rect
+        irect = _to_display_rect(pymupdf.Rect(ib), rot_matrix) & page.rect
         if (irect.width * irect.height) / page_area >= 0.65:
             return True
     return False
@@ -183,12 +191,15 @@ def _page_has_full_scan_image(page: pymupdf.Page) -> bool:
 def _extract_trace_spans(page: pymupdf.Page) -> list[_SpanCandidate]:
     """Extract spans with true PDF text rendering mode (`Tr`) and opacity via get_texttrace()."""
     candidates: list[_SpanCandidate] = []
+    rot_matrix = page.rotation_matrix
     for item in page.get_texttrace():
         chars = item.get("chars") or []
         text = "".join(chr(c[0]) for c in chars if c and c[0] > 0)
         if not text.strip():
             continue
-        bbox = tuple(float(v) for v in item["bbox"])
+        # `get_texttrace()` returns unrotated coordinates; normalize to display space (`page.rect`).
+        display_rect = _to_display_rect(pymupdf.Rect(item["bbox"]), rot_matrix)
+        bbox = (float(display_rect.x0), float(display_rect.y0), float(display_rect.x1), float(display_rect.y1))
         size = float(item.get("size", 0.0))
         color = _float_tuple_to_rgb(item.get("color"))
         render_type = int(item.get("type", 0))
@@ -196,7 +207,7 @@ def _extract_trace_spans(page: pymupdf.Page) -> list[_SpanCandidate]:
         candidates.append(
             _SpanCandidate(
                 text=text,
-                bbox=bbox,  # type: ignore[arg-type]
+                bbox=bbox,
                 size=size,
                 color_rgb=color,
                 render_type=render_type,
@@ -443,6 +454,7 @@ class PdfParser(DocumentParser):
                     assess = assess_directive_likelihood(content)
                     is_hidden_flag = bool(annot.flags & (1 | 2))  # Invisible or Hidden PDF flag
                     if assess.score >= 0.35 or is_hidden_flag:
+                        annot_display = _to_display_rect(annot.rect, page.rotation_matrix)
                         findings.append(
                             Finding(
                                 rule_id="DF-PDF-007",
@@ -453,7 +465,12 @@ class PdfParser(DocumentParser):
                                 location=f"page:{page_no}:annotation",
                                 evidence={"hidden_flag": is_hidden_flag, "annot_type": annot.type[1]},
                                 page=page_no,
-                                bbox=BoundingBox(*tuple(annot.rect)),
+                                bbox=BoundingBox(
+                                    annot_display.x0,
+                                    annot_display.y0,
+                                    annot_display.x1,
+                                    annot_display.y1,
+                                ),
                                 directive_score=assess.score,
                                 directive_signals=assess.signals,
                             )
