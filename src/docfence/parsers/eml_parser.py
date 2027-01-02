@@ -46,17 +46,17 @@ def _safe_attachment_ext(filename: str | None, content_type: str) -> str:
 
 def _extract_attachment_bytes(part: Message, ctype: str) -> bytes:
     """Extract decoded payload bytes from a MIME attachment or embedded RFC-822 message."""
+    payload = part.get_payload(decode=True)
+    if isinstance(payload, bytes):
+        return payload
+    if isinstance(payload, str):
+        return payload.encode("utf-8", errors="replace")
     if ctype == "message/rfc822":
         sub = part.get_payload()
         if isinstance(sub, list) and sub and isinstance(sub[0], Message):
             return sub[0].as_bytes()
         if isinstance(sub, Message):
             return sub.as_bytes()
-    payload = part.get_payload(decode=True)
-    if isinstance(payload, bytes):
-        return payload
-    if isinstance(payload, str):
-        return payload.encode("utf-8", errors="replace")
     return b""
 
 
