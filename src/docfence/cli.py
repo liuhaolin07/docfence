@@ -388,15 +388,16 @@ def main(argv: list[str] | None = None) -> int:
             for rep in result.reports:
                 archive_status = _incomplete_scan_status(rep)
                 if archive_status:
-                    skipped = ", ".join(
-                        f"{item['reason']}: {item['target']!r}"
-                        for item in rep.coverage["skipped_items"]
-                    )
-                    if rep.metadata.get("skipped_encrypted_entries"):
-                        names = ", ".join(repr(name) for name in rep.metadata["skipped_encrypted_entries"])
-                        print(f"  - [{archive_status}] {rep.source_path}: encrypted ZIP entries not inspected: {names}")
-                    else:
-                        print(f"  - [{archive_status}] {rep.source_path}: {skipped}")
+                    skipped = []
+                    encrypted_names = []
+                    for item in rep.coverage["skipped_items"]:
+                        if item["reason"] == "encrypted_entry":
+                            encrypted_names.append(repr(item["target"]))
+                        else:
+                            skipped.append(f"{item['reason']}: {item['target']!r}")
+                    if encrypted_names:
+                        skipped.insert(0, f"encrypted ZIP entries not inspected: {', '.join(encrypted_names)}")
+                    print(f"  - [{archive_status}] {rep.source_path}: {', '.join(skipped)}")
                 if rep.findings:
                     rules = ", ".join(sorted({f.rule_id for f in rep.findings}))
                     print(f"  - [{rep.max_severity.value.upper()}] {rep.source_path} ({len(rep.findings)}f: {rules})")
