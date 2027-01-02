@@ -136,6 +136,33 @@ def test_action_and_hook_include_empty_sarif_and_registry_extensions():
     assert "mdx" in hook
 
 
+def test_action_and_hook_cover_all_eight_archive_formats(tmp_path, monkeypatch):
+    import re
+
+    from docfence._batch import _targets
+
+    monkeypatch.chdir(tmp_path)
+    hook = (Path(__file__).parents[1] / ".pre-commit-hooks.yaml").read_text(encoding="utf-8")
+    m = re.search(r"files:\s*'([^']+)'", hook)
+    assert m is not None
+    hook_re = re.compile(m.group(1))
+    archive_names = [
+        "a.zip",
+        "b.tar",
+        "c.tgz",
+        "d.tbz2",
+        "e.txz",
+        "f.tar.gz",
+        "g.tar.bz2",
+        "h.tar.xz",
+    ]
+    for name in archive_names:
+        (tmp_path / name).write_bytes(b"placeholder")
+        assert hook_re.search(name), f"pre-commit regex missing {name}"
+    matched = {p.name for p in _targets(".")}
+    assert set(archive_names) == matched
+
+
 def test_action_pdf_threshold(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert cli(["demo", "--out-dir", "demo"]) == 0
